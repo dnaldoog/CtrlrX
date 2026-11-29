@@ -1564,7 +1564,8 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.methods.push_back({"drawHorizontalLine", "instance", "(int, float, float)", 1});
         cls.methods.push_back({"drawImage", "instance", "(Image, int, int, int, int, int, int, int, int, bool)", 1});
         cls.methods.push_back({"drawImage", "instance", "(Image, int, int, int, int, int, int, int, int, bool)", 2});
-        cls.methods.push_back({"drawImageAt", "instance", "(Image, int, int, bool)", 1});
+		cls.methods.push_back({"drawImage", "instance", "(Image, Rectangle<float>, RectanglePlacement, bool)", 3});
+		cls.methods.push_back({"drawImageAt", "instance", "(Image, int, int, bool)", 1});
         cls.methods.push_back({"drawImageTransformed", "instance", "(Image, AffineTransform, bool)", 1});
         cls.methods.push_back({"drawImageWithin", "instance", "(Image, int, int, int, int, RectanglePlacement, bool)", 1});
         cls.methods.push_back({"drawLine", "instance", "(Line<float>, float)", 1});
@@ -2076,6 +2077,7 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 1});
         cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 2});
         cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 3});
+        cls.methods.push_back({"addRoundedRectangle", "instance", "(Rectangle<float>, float, float)", 3});
         cls.methods.push_back({"addStar", "instance", "(Point<float>, int, float, float, float)", 1});
         cls.methods.push_back({"addTriangle", "instance", "(Point<float>, Point<float>, Point<float>)", 1});
         cls.methods.push_back({"applyTransform", "instance", "(AffineTransform)", 1});

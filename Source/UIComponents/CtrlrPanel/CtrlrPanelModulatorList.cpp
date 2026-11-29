@@ -265,11 +265,21 @@ void CtrlrPanelModulatorList::resetToDefaults() {
 void CtrlrPanelModulatorList::visibilityChanged() {}
 
 void CtrlrPanelModulatorList::mouseDown(const MouseEvent &e) {
-	Label *label = dynamic_cast<Label *>(e.eventComponent);
-	if (label) {
-		const int rowNumber = label->getProperties().getWithDefault("rowNumber", -1);
-		modulatorList->selectRowsBasedOnModifierKeys(rowNumber, e.mods, false);
-	}
+    if (modulatorList == nullptr)
+        return;
+
+    int rowNumber = -1;
+    if (auto *label = dynamic_cast<Label *>(e.eventComponent)) {
+        rowNumber = label->getProperties().getWithDefault("rowNumber", -1);
+    } else {
+        const auto pos = e.getEventRelativeTo(modulatorList.get()).getPosition();
+        rowNumber = modulatorList->getRowContainingPosition(pos.x, pos.y);
+    }
+
+    if (rowNumber >= 0) {
+        modulatorList->grabKeyboardFocus();
+        modulatorList->selectRowsBasedOnModifierKeys(rowNumber, e.mods, false);
+    }
 }
 
 void CtrlrPanelModulatorList::mouseUp(const MouseEvent &e) {}
