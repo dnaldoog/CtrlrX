@@ -1,5 +1,15 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.90 11/29/2026
+
+- *FIX*: left mouse down in CtrlrModulator list not working after engaging fuzzy search
+
+    Resolve row indices via getRowContainingPosition fallback when cell labels
+    aren't the event target, and grab keyboard focus on modulatorList in
+    mouseDown so clicking rows after using the search box selects items reliably.
+- Add Path::addRectangle to API lookup 	`addRoundedRectangle (Rectangle< ValueType > rectangle, float cornerSizeX, float cornerSizeY)`
+- https://github.com/dnaldoog/CtrlrX/commit/288ae2f50fb9d6e51b4982379bb10b21bd86fe6d
+
 
 ### CtrlrX v8.0.89 11/25/2026
 
