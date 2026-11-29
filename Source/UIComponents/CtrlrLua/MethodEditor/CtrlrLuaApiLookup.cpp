@@ -1405,8 +1405,8 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.methods.push_back({"loadFileAsString", "instance", "()", 1});
         cls.methods.push_back({"moveFileTo", "instance", "(File)", 1});
         cls.methods.push_back({"moveToTrash", "instance", "()", 1});
-        cls.methods.push_back({"replaceWithData", "instance", "(data.getData()", 1});
-        cls.methods.push_back({"replaceWithText", "instance", "(String, bool, bool, char)", 1});
+		cls.methods.push_back({"replaceWithData", "instance", "(data.getData())", 1});
+		cls.methods.push_back({"replaceWithText", "instance", "(String, bool, bool, char)", 1});
         cls.methods.push_back({"revealToUser", "instance", "()", 1});
         cls.methods.push_back({"setAsCurrentWorkingDirectory", "instance", "()", 1});
         cls.methods.push_back({"setCreationTime", "instance", "(Time)", 1});
