@@ -9,7 +9,7 @@
 - Match assignments on whole identifiers with any spacing around '=' (m=Foo(), m= Foo(), local m =Foo()); no longer matches the tail of other names like `item =`, and ignores '=='
 - Add recursion depth limit to getClassNameForVariable() to stop a stack overflow on cycles such as `a=b` / `b=a`
 - *FIX*: If you declare m=MemoryBlock() and then m=Other() later, m: or m. before m:Other() will still autocomplete. m: or m. will not autocomplete after m:Other()
-- https://github.com/dnaldoog/CtrlrX/commit/
+- https://github.com/dnaldoog/CtrlrX/commit/763a251a4aa454bf0b65bc0d4d71dd0d024855f3
 
 ### CtrlrX v8.0.90 11/29/2026
 
