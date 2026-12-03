@@ -734,9 +734,9 @@ void CtrlrEditor::getCommandInfo(CommandID commandID, ApplicationCommandInfo &re
 		result.setInfo("Toggle Multi-Line Comment", "Toggles multi-line comments on the selection", luaCategory, 0);
 
 #if JUCE_LINUX
-		result.addDefaultKeypress('/', ModifierKeys::altModifier); // Alt+/ on Linux to avoid conflict with Ctrl+Shift+/
+		result.addDefaultKeypress('a', ModifierKeys::commandModifier | ModifierKeys::shiftModifier); // Ctrl+Shift+A
 #else
-		result.addDefaultKeypress('/', ModifierKeys::commandModifier | ModifierKeys::shiftModifier); // Cmd+Shift+/
+		result.addDefaultKeypress('/', ModifierKeys::commandModifier | ModifierKeys::shiftModifier);
 #endif
 
 		result.setActive(isPanelActive());
