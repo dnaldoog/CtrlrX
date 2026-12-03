@@ -1,12 +1,19 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.91 12/03/2026
+
+- *FIX*: Linux: Lua editor keyboard shortcuts (Save, Find, Duplicate Line, Go to Line, comments, etc.) now work. Find and Replace is bound to Ctrl+R, and Toggle Multi-Line Comment uses Ctrl+Shift+A on Linux.
+- https://github.com/dnaldoog/CtrlrX/commit/ad1e180a79a614c3e98017f15d49543ef9b28283
+- *FIX*: Lua editor autocomplete: fix variable-to-class resolution and prevent crash on alias cycles
+- Resolve only against text before the caret, so `m:` above `m=Other()` no longer picks up a later assignment
+- Match assignments on whole identifiers with any spacing around '=' (m=Foo(), m= Foo(), local m =Foo()); no longer matches the tail of other names like `item =`, and ignores '=='
+- Add recursion depth limit to getClassNameForVariable() to stop a stack overflow on cycles such as `a=b` / `b=a`
+- *FIX*: If you declare m=MemoryBlock() and then m=Other() later, m: or m. before m:Other() will still autocomplete. m: or m. will not autocomplete after m:Other()
+- https://github.com/dnaldoog/CtrlrX/commit/
+
 ### CtrlrX v8.0.90 11/29/2026
 
 - *FIX*: left mouse down in CtrlrModulator list not working after engaging fuzzy search
-
-    Resolve row indices via getRowContainingPosition fallback when cell labels
-    aren't the event target, and grab keyboard focus on modulatorList in
-    mouseDown so clicking rows after using the search box selects items reliably.
 - Add Path::addRectangle to API lookup 	`addRoundedRectangle (Rectangle< ValueType > rectangle, float cornerSizeX, float cornerSizeY)`
 - https://github.com/dnaldoog/CtrlrX/commit/288ae2f50fb9d6e51b4982379bb10b21bd86fe6d
 
