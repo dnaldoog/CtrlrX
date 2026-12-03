@@ -711,10 +711,23 @@ juce::StringArray CtrlrLuaMethodAutoCompleteManager::getClassNames() const
     return names;
 }
 
-juce::String CtrlrLuaMethodAutoCompleteManager::getClassNameForVariable(const juce::String &varName, const juce::String &code)
-{
-    // 1. Static/Global Shortcuts (Priority)
-    if (varName == "panel")
+juce::String CtrlrLuaMethodAutoCompleteManager::getClassNameForVariable(const juce::String &varName,
+																		const juce::String &code, int depth) {
+	// Guards against alias cycles such as a=b / b=a
+	/*
+test = function()
+a=b
+b=a
+a:
+end
+
+With autocomplete enabled this would crach Ctrlr because it would infinitely recurse between a and b.
+The depth limit prevents this.
+	*/
+	if (depth > 8)
+		return "";
+	// 1. Static/Global Shortcuts (Priority)
+	if (varName == "panel")
         return "CtrlrPanel";
     if (varName == "mod")
         return "CtrlrModulator";
@@ -749,8 +762,8 @@ juce::String CtrlrLuaMethodAutoCompleteManager::getClassNameForVariable(const ju
         {
             juce::String segment = tokens[i].upToFirstOccurrenceOf("(", false, false).trim();
             if (i == 0)
-                currentType = getClassNameForVariable(segment, code);
-            else
+				currentType = getClassNameForVariable(segment, code, depth + 1);
+			else
                 currentType = resolveReturnType(currentType, segment);
 
             if (currentType.isEmpty())
@@ -760,25 +773,46 @@ juce::String CtrlrLuaMethodAutoCompleteManager::getClassNameForVariable(const ju
             return currentType;
     }
 
-    // 3. DYNAMIC LOOK-BACK (Assignments: mb = MemoryBlock())
-    // We look for the variable name followed by an equals sign, ignoring spaces
-    int assignmentPos = code.lastIndexOf(varName + " =");
-    if (assignmentPos == -1)
-        assignmentPos = code.lastIndexOf(varName + "=");
+	// 3. DYNAMIC LOOK-BACK (Assignments: mb = MemoryBlock(), m= MemoryBlock(), local m=Foo())
+	if (varName.isEmpty())
+		return "";
 
-    if (assignmentPos != -1)
-    {
-        juce::String rhs = code.substring(assignmentPos + varName.length()).trimStart();
-        if (rhs.startsWith("="))
-            rhs = rhs.substring(1).trimStart();
+	auto isIdent = [](juce::juce_wchar c) { return juce::CharacterFunctions::isLetterOrDigit(c) || c == '_'; };
 
-        int endOfLine = rhs.indexOfAnyOf(";\n\r");
-        if (endOfLine != -1)
-            rhs = rhs.substring(0, endOfLine).trim();
+	int assignmentPos = -1; // index of the '=' in the LAST "varName <spaces> =" (not "==")
+	int from = 0;
+	while (true) {
+		const int hit = code.indexOf(from, varName);
+		if (hit < 0)
+			break;
+		from = hit + 1;
 
-        // --- CONSTRUCTOR DETECTION (FIXED) ---
-        // Strip everything after the first '(' to handle MemoryBlock(1024)
-        juce::String potentialClass = rhs.upToFirstOccurrenceOf("(", false, false).trim();
+		// Whole identifier only: not "item", "m2", "obj.m", "obj:m"
+		if (hit > 0) {
+			const auto prev = code[hit - 1];
+			if (isIdent(prev) || prev == '.' || prev == ':')
+				continue;
+		}
+
+		int p = hit + varName.length();
+		if (p < code.length() && isIdent(code[p]))
+			continue;
+
+		while (p < code.length() && (code[p] == ' ' || code[p] == '\t'))
+			++p;
+
+		if (p < code.length() && code[p] == '=' && (p + 1 >= code.length() || code[p + 1] != '='))
+			assignmentPos = p;
+	}
+
+	if (assignmentPos != -1) {
+		juce::String rhs = code.substring(assignmentPos + 1).trimStart();
+
+		int endOfLine = rhs.indexOfAnyOf(";\n\r");
+		if (endOfLine != -1)
+			rhs = rhs.substring(0, endOfLine).trim();
+		// Strip everything after the first '(' to handle MemoryBlock(1024)
+		juce::String potentialClass = rhs.upToFirstOccurrenceOf("(", false, false).trim();
 
         // 1. Check classNames case-insensitively
         for (auto &name : classNames)
@@ -811,11 +845,11 @@ juce::String CtrlrLuaMethodAutoCompleteManager::getClassNameForVariable(const ju
                         return name;
                 }
             }
-            return getClassNameForVariable(rhs, code);
-        }
-    }
+			return getClassNameForVariable(rhs, code, depth + 1);
+		}
+	}
 
-    // 4. Static Fallbacks (If no assignment found, guess by name)
+	// 4. Static Fallbacks (If no assignment found, guess by name)
     // if (varName == "m" || varName == "mb" || varName == "mem" || varName == "memoryBlock")
     //     return "LMemoryBlock"; // Updated v5.6.35 12.02.26
     // if (varName == "f")

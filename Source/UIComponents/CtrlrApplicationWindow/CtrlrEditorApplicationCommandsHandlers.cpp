@@ -741,6 +741,13 @@ void CtrlrEditor::performShowKeyboardMappingDialog(const int /*menuItemID*/) {
 	if (auto keysXml = commandManager.getKeyMappings()->createXml(true)) {
 		owner.setProperty(Ids::ctrlrKeyboardMapping, keysXml->createDocument(""));
 	}
+	if (auto* km = commandManager.getKeyMappings())
+{
+    auto keys = km->getKeyPressesAssignedToCommand (LuaMethodEditorCommandIDs::editDuplicateLine);
+    DBG("Duplicate Line has " << keys.size() << " key(s) assigned");
+    for (auto& k : keys)
+        DBG("  -> " << k.getTextDescription());
+}
 }
 void CtrlrEditor::performMidiChannelChange(const int menuItemID) {
 	if (isPanelActive()) {

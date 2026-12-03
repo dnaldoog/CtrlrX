@@ -1405,8 +1405,8 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.methods.push_back({"loadFileAsString", "instance", "()", 1});
         cls.methods.push_back({"moveFileTo", "instance", "(File)", 1});
         cls.methods.push_back({"moveToTrash", "instance", "()", 1});
-        cls.methods.push_back({"replaceWithData", "instance", "(data.getData()", 1});
-        cls.methods.push_back({"replaceWithText", "instance", "(String, bool, bool, char)", 1});
+		cls.methods.push_back({"replaceWithData", "instance", "(data.getData())", 1});
+		cls.methods.push_back({"replaceWithText", "instance", "(String, bool, bool, char)", 1});
         cls.methods.push_back({"revealToUser", "instance", "()", 1});
         cls.methods.push_back({"setAsCurrentWorkingDirectory", "instance", "()", 1});
         cls.methods.push_back({"setCreationTime", "instance", "(Time)", 1});
@@ -2075,9 +2075,7 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.methods.push_back({"addQuadrilateral", "instance", "(float, float, float, float, float, float, float, float)", 1});
         cls.methods.push_back({"addRectangle", "instance", "(float, float, float, float)", 1});
         cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 1});
-        cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 2});
-        cls.methods.push_back({"addRoundedRectangle", "instance", "(float, float, float, float, float)", 3});
-        cls.methods.push_back({"addRoundedRectangle", "instance", "(Rectangle<float>, float, float)", 3});
+        cls.methods.push_back({"addRoundedRectangle", "instance", "(Rectangle<float>, float, float)", 2});
         cls.methods.push_back({"addStar", "instance", "(Point<float>, int, float, float, float)", 1});
         cls.methods.push_back({"addTriangle", "instance", "(Point<float>, Point<float>, Point<float>)", 1});
         cls.methods.push_back({"applyTransform", "instance", "(AffineTransform)", 1});
@@ -2186,7 +2184,6 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
         cls.name = "Random";
         cls.methods.push_back({"combineSeed", "instance", "()", 1});
         cls.methods.push_back({"fillBitsRandomly", "instance", "(BigInteger, int, int)", 1});
-        cls.methods.push_back({"fillBitsRandomly", "instance", "(BigInteger, int, int)", 2});
         cls.methods.push_back({"nextBool", "instance", "()", 1});
         cls.methods.push_back({"nextDouble", "instance", "()", 1});
         cls.methods.push_back({"nextFloat", "instance", "()", 1});

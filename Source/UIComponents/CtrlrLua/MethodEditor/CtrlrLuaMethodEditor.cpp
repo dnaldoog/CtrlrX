@@ -159,6 +159,12 @@ void CtrlrLuaMethodEditor::resized() {
 
 bool CtrlrLuaMethodEditor::keyPressed(const KeyPress &key, Component *originatingComponent) {
 	const auto modifiers = key.getModifiers();
+
+	// Windows reports letters as uppercase, Linux/X11 as lowercase. Normalise.
+	int code = key.getKeyCode();
+	if (code > 0 && code < 128)
+		code = (int)CharacterFunctions::toUpperCase((juce_wchar)code);
+
 	String modifiersString;
 	if (modifiers.isShiftDown())
 		modifiersString << "Shift ";
@@ -176,34 +182,34 @@ bool CtrlrLuaMethodEditor::keyPressed(const KeyPress &key, Component *originatin
 	int commandID = 0;
 
 	if (modifiers.isCommandDown()) {
-		if (key.getKeyCode() == 'S' && !modifiers.isShiftDown())
+		if (code == 'S' && !modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::fileSave;
-		else if (key.getKeyCode() == 'S' && modifiers.isShiftDown())
+		else if (code == 'S' && modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::fileSaveAndCompile;
-		else if (key.getKeyCode() == 'F' && !modifiers.isShiftDown()) {
+		else if (code == 'F' && !modifiers.isShiftDown()) {
 			_DBG("Attempting to map Cmd+F to editSearch.");
 			commandID = LuaMethodEditorCommandIDs::editSearch;
-		} else if (key.getKeyCode() == 'F' && modifiers.isShiftDown()) {
-			_DBG("Attempting to map Cmd+Shift+F to editFindAndReplace.");
+		} else if (code == 'R' && !modifiers.isShiftDown()) {
+			_DBG("Attempting to map Cmd+R to editFindAndReplace.");
 			commandID = LuaMethodEditorCommandIDs::editFindAndReplace;
-		} else if (key.getKeyCode() == 'P') {
+		} else if (code == 'P') {
 			_DBG("Attempting to map Cmd+P to editPreferences;.");
 			commandID = LuaMethodEditorCommandIDs::editPreferences;
-		} else if (key.getKeyCode() == 'W' && !modifiers.isShiftDown())
+		} else if (code == 'W' && !modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::fileCloseCurrentTab;
-		else if (key.getKeyCode() == 'W' && modifiers.isShiftDown())
+		else if (code == 'W' && modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::fileCloseAllTabs;
-		else if (key.getKeyCode() == 'D' && !modifiers.isShiftDown())
+		else if (code == 'D' && !modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::editDuplicateLine;
-		else if (key.getKeyCode() == 'G')
+		else if (code == 'G')
 			commandID = LuaMethodEditorCommandIDs::editGoToLine;
-		else if (key.getKeyCode() == '/' && !modifiers.isShiftDown())
+		else if (code == '/' && !modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::editSingleLineComment;
-		else if (key.getKeyCode() == '/' && modifiers.isShiftDown())
+		else if (code == 'A' && modifiers.isShiftDown())
 			commandID = LuaMethodEditorCommandIDs::editMultiLineComment;
-	} else if (key.getKeyCode() == KeyPress::F7Key)
+	} else if (code == KeyPress::F7Key)
 		commandID = LuaMethodEditorCommandIDs::fileSaveAndCompile;
-	else if (key.getKeyCode() == KeyPress::F8Key)
+	else if (code == KeyPress::F8Key)
 		commandID = LuaMethodEditorCommandIDs::fileSaveAndCompileAll;
 
 	if (commandID != 0) {

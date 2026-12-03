@@ -707,8 +707,11 @@ void CtrlrLuaMethodCodeEditor::codeDocumentTextInserted(const juce::String &newT
 		_DBG("AUTOCOMPLETE: Expression found to resolve: [" + expressionToResolve + "]");
 
 		if (expressionToResolve.isNotEmpty()) {
-			className = manager.getClassNameForVariable(expressionToResolve, document.getAllContent());
-
+			const auto codeBeforeCaret = document.getTextBetween(juce::CodeDocument::Position(document, 0),
+																 juce::CodeDocument::Position(document, searchOrigin));
+			className = manager.getClassNameForVariable(expressionToResolve, codeBeforeCaret, 0);
+			/*FIX: If you declare m=MemoryBlock() and then m=Other() later, m: or m. before m:Other() will still
+			 * autocomplete. m: or m. will not autocomplete after m:Other()*/
 			if (className.isEmpty() && manager.getClassNames().contains(expressionToResolve, true)) {
 				className = expressionToResolve;
 			}
@@ -1991,7 +1994,7 @@ void CtrlrLuaMethodCodeEditor::performReplacement(const juce::String &suggestion
 				varStart--;
 
 			juce::String varName = allText.substring(varStart, wordStart - 1);
-			className = manager.getClassNameForVariable(varName, allText);
+			className = manager.getClassNameForVariable(varName, allText, 0);
 
 			if (className.isEmpty() && manager.getClassNames().contains(varName, true))
 				className = varName;
