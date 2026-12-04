@@ -1936,7 +1936,7 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 
 		if (matchedLineIdx < 0) {
 			juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Register Function",
-												   "No function definition found for \"" + symbol + "\".");
+												   "Text for \"" + symbol + "\" is not a function definition.")git ;
 			return true;
 		}
 
@@ -1945,6 +1945,8 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		const juce::String currentFilePath = owner.getComponentTree().getProperty(Ids::luaMethodSource).toString();
 
 		registerFunctionEntry(registry, symbol, currentMethodName, currentFilePath, matchedLineIdx + 1, matchedSnippet);
+					juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Function Registry",
+												   "Function: \"" + symbol + "\" has been registered.");
 		return true;
 	}
 case goToDefinitionMenuId:
