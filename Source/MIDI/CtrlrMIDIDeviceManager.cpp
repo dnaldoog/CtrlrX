@@ -272,35 +272,63 @@ const StringArray CtrlrMIDIDeviceManager::getManagedDevices(const CtrlrMIDIDevic
 
 void CtrlrMIDIDeviceManager::refreshDevices()
 {
+	struct PanelDeviceState {
+			CtrlrPanel *panel;
+			String inputDevice;
+			String outputDevice;
+			String controllerDevice;
+	};
+
+	Array<PanelDeviceState> savedStates;
+
+	// 1. Snapshot active device names and detach panels before freeing devices
+	for (int i = 0; i < owner.getNumPanels(); ++i) {
+		if (CtrlrPanel *panel = owner.getPanel(i)) {
+			PanelDeviceState state;
+			state.panel = panel;
+			state.inputDevice = panel->getProperty(Ids::panelMidiInputDevice).toString();
+			state.outputDevice = panel->getProperty(Ids::panelMidiOutputDevice).toString();
+			state.controllerDevice = panel->getProperty(Ids::panelMidiControllerDevice).toString();
+			savedStates.add(state);
+
+			// Setting to COMBO_NONE_STRING triggers CtrlrPanel::valueTreePropertyChanged()
+			// to close the port and null out its internal CtrlrMIDIDevice* pointer
+			panel->setProperty(Ids::panelMidiInputDevice, COMBO_ITEM_NONE);
+			panel->setProperty(Ids::panelMidiOutputDevice, COMBO_ITEM_NONE);
+			panel->setProperty(Ids::panelMidiControllerDevice, COMBO_ITEM_NONE);
+		}
+	}
+
+	// 2. Now safe to destroy old CtrlrMIDIDevice instances
 	inDevs.clear();
 	outDevs.clear();
 
-	juce::Array<juce::MidiDeviceInfo> in		= MidiInput::getAvailableDevices();
-	juce::Array<juce::MidiDeviceInfo> out		= MidiOutput::getAvailableDevices();
+	// 3. Re-enumerate OS MIDI devices (JUCE 6+ MidiDeviceInfo API)
+	juce::Array<juce::MidiDeviceInfo> in = MidiInput::getAvailableDevices();
+	juce::Array<juce::MidiDeviceInfo> out = MidiOutput::getAvailableDevices();
 
-	/*for (int i=0; i<inDevs.size(); i++)
-	{
-		while ( (i != inDevs.size()) && !in.contains( inDevs[i]->getName() ) )
-			inDevs.remove(i);
-		in.removeString( inDevs[i]->getName() );
-	}*/
-	for (int i=0; i<in.size(); i++)
-	{
-		inDevs.add (new CtrlrMIDIDevice (*this, i, in[i].name, in[i].identifier, inputDevice));
+	for (int i = 0; i < in.size(); ++i) {
+		inDevs.add(new CtrlrMIDIDevice(*this, i, in[i].name, in[i].identifier, inputDevice));
 	}
 
-	/*for (int i=0; i<outDevs.size(); i++)
-	{
-		while ( (i != outDevs.size()) && !out.contains( outDevs[i]->getName() ) )
-			outDevs.remove(i);
-		out.removeString ( outDevs[i]->getName() );
-	}*/
-	for (int i=0; i<out.size(); i++)
-	{
-		outDevs.add (new CtrlrMIDIDevice (*this, i, out[i].name, out[i].identifier, outputDevice));
+	for (int i = 0; i < out.size(); ++i) {
+		outDevs.add(new CtrlrMIDIDevice(*this, i, out[i].name, out[i].identifier, outputDevice));
+	}
+
+	// 4. Re-attach matching devices to each open panel
+	for (const auto &state : savedStates) {
+		if (state.panel != nullptr) {
+			if (state.inputDevice.isNotEmpty() && state.inputDevice != COMBO_ITEM_NONE)
+				state.panel->setProperty(Ids::panelMidiInputDevice, state.inputDevice);
+
+			if (state.outputDevice.isNotEmpty() && state.outputDevice != COMBO_ITEM_NONE)
+				state.panel->setProperty(Ids::panelMidiOutputDevice, state.outputDevice);
+
+			if (state.controllerDevice.isNotEmpty() && state.controllerDevice != COMBO_ITEM_NONE)
+				state.panel->setProperty(Ids::panelMidiControllerDevice, state.controllerDevice);
+		}
 	}
 }
-
 void CtrlrMIDIDeviceManager::removeListenerFromAllDevices (CtrlrMIDIDevice::Listener *l)
 {
 	for (int i=0; i<inDevs.size(); i++)
