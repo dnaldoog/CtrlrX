@@ -67,7 +67,8 @@ public:
 	void hideCallTip();
 	void populateFunctionPopupMenu(juce::PopupMenu &menuToAddTo, const juce::MouseEvent *mouseClickEvent);
 	bool handleFunctionPopupMenuAction(int menuItemID);
-
+	juce::String getSymbolAtTargetPosition() const;
+	juce::String getSymbolAtPopupClick(const juce::MouseEvent *mouseClickEvent) const;
 	JUCE_LEAK_DETECTOR(CtrlrLuaMethodCodeEditor)
 
 private:
@@ -80,7 +81,8 @@ private:
 	CodeDocument document;
 	ValueTree methodTree;
 	CtrlrLuaMethodEditor &owner;
-
+	juce::CodeDocument::Position popupTargetPosition;
+	bool hasPopupTargetPosition = false;
 	// Add the hidden toggle and shared value reference
 	std::unique_ptr<ToggleButton> hiddenSearchTabsToggle;
 	juce::Value &sharedSearchTabsValue;

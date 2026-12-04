@@ -7,6 +7,82 @@
 #include "CtrlrLuaDebugger.h"
 #include "CtrlrLuaManager.h"
 
+namespace {
+bool isIdentifierChar(juce::juce_wchar ch) {
+	return juce::CharacterFunctions::isLetterOrDigit(ch) || ch == '_';
+}
+
+juce::String extractIdentifierAt(const juce::String &text, int index) {
+	if (text.isEmpty() || index < 0 || index >= text.length())
+		return {};
+
+	if (!isIdentifierChar(text[index])) {
+		if (index > 0 && isIdentifierChar(text[index - 1]))
+			--index;
+		else
+			return {};
+	}
+
+	int start = index;
+	while (start > 0 && isIdentifierChar(text[start - 1]))
+		--start;
+
+	int end = index;
+	while (end < text.length() && isIdentifierChar(text[end]))
+		++end;
+
+	return text.substring(start, end);
+}
+
+// Returns function name if `line` defines a function, or empty String if not.
+// If `targetSymbol` is non-empty, only matches when the defined name equals `targetSymbol`.
+juce::String matchFunctionDefinitionOnLine(const juce::String &rawLine, const juce::String &targetSymbol = {}) {
+	juce::String line = rawLine.trim();
+	if (line.isEmpty() || line.startsWith("--"))
+		return {};
+
+	// Strip trailing inline comment if not inside quotes (simple guard)
+	const int commentIdx = line.indexOf("--");
+	if (commentIdx >= 0)
+		line = line.substring(0, commentIdx).trimEnd();
+
+	// Optional leading "local"
+	if (line.startsWith("local "))
+		line = line.fromFirstOccurrenceOf("local ", false, false).trimStart();
+
+	// Case A: function <name>(...) or function <a.b>(...)
+	if (line.startsWith("function ") || line.startsWith("function\t")) {
+		juce::String rest = line.substring(8).trimStart();
+		const int parenIdx = rest.indexOfChar('(');
+		if (parenIdx > 0) {
+			juce::String lhs = rest.substring(0, parenIdx).trim();
+			// Handle table.func or table:func by taking the final identifier
+			const int sepIdx = juce::jmax(lhs.lastIndexOfChar('.'), lhs.lastIndexOfChar(':'));
+			const juce::String fnName = (sepIdx >= 0 ? lhs.substring(sepIdx + 1) : lhs).trim();
+
+			if (fnName.isNotEmpty() && (targetSymbol.isEmpty() || fnName == targetSymbol))
+				return fnName;
+		}
+	}
+
+	// Case B: <name> = function(...)
+	const int eqIdx = line.indexOfChar('=');
+	if (eqIdx > 0) {
+		juce::String lhs = line.substring(0, eqIdx).trim();
+		juce::String rhs = line.substring(eqIdx + 1).trimStart();
+
+		if (rhs.startsWith("function")) {
+			const int sepIdx = juce::jmax(lhs.lastIndexOfChar('.'), lhs.lastIndexOfChar(':'));
+			const juce::String fnName = (sepIdx >= 0 ? lhs.substring(sepIdx + 1) : lhs).trim();
+
+			if (fnName.isNotEmpty() && (targetSymbol.isEmpty() || fnName == targetSymbol))
+				return fnName;
+		}
+	}
+
+	return {};
+}
+} // namespace
 // A simple popup window to show the Lua suggestions, matching the editor's LookAndFeel
 class LuaSuggestionPopup : public juce::Component, public juce::ListBoxModel {
 	public:
@@ -1052,68 +1128,26 @@ void CtrlrLuaMethodCodeEditor::findInAll(const String &search) {
 	owner.getMethodEditArea()->getLowerTabs()->setCurrentTabIndex(0, true);
 }
 
-// void CtrlrLuaMethodCodeEditor::findInAll(const String &search)
-//{
-//     // Validate search string first
-//     if (!isValidSearchString(search))
-//     {
-//         owner.getMethodEditArea()->insertOutput("\n\nInvalid search term: \"" + search +
-//             "\". Please enter a meaningful search term (at least 3 characters, not just whitespace or common single
-//             characters).\n", Colours::red);
-//         return;
-//     }
-//     owner.getMethodEditArea()->insertOutput("\n\nSearching for: \""+search+"\" in all methods (double click line to
-//     jump)\n", Colours::darkblue); StringArray names;
-//
-//     for (int i=0; i<owner.getMethodManager().getNumMethods(); i++)
-//     {
-//         CtrlrLuaMethod *m = owner.getMethodManager().getMethodByIndex (i);
-//
-//         if (m)
-//         {
-//             names.add (m->getName());
-//
-//             if (m->getCodeEditor())
-//             {
-//                 /* it has an editor so it's open */
-//                 CodeDocument &doc        = m->getCodeEditor()->getCodeDocument();
-//
-//                 Array<Range<int> > results = searchForMatchesInDocument (doc, search);
-//
-//                 for (int j=0; j<results.size(); j++)
-//                 {
-//                     reportFoundMatch (doc, names[i], results[j]);
-//                 }
-//             }
-//             else // Added 5.6.34 by goodweather. Search in not yet opened methods
-//             {
-//                 /* Open method */
-//                 owner.createNewTab(m);
-//                 owner.setCurrentTab(m);
-//
-//                 /* Perform search and report result */
-//                 CodeDocument& doc = m->getCodeEditor()->getCodeDocument();
-//
-//                 Array<Range<int> > results = searchForMatchesInDocument(doc, search);
-//
-//                 for (int j = 0; j < results.size(); j++)
-//                 {
-//                     reportFoundMatch(doc, names[i], results[j]);
-//                 }
-//
-//                 /* If no result then close method; if any result then keep method open */
-//                 /*Dnaldoog disable this because I think it's better for ser to open file at bottom list,
-//                 especially if the search results in dozens of hits therefore opening dozens of windows*/
-//                 //if (results.size() == 0)
-//                 //{
-//                     owner.closeCurrentTab();
-//                 //}
-//             }
-//         }
-//     }
-//
-//     owner.getMethodEditArea()->getLowerTabs()->setCurrentTabIndex(0,true);
-// }
+juce::String CtrlrLuaMethodCodeEditor::getSymbolAtPopupClick (const juce::MouseEvent *mouseClickEvent) const
+{
+    if (editorComponent == nullptr)
+        return {};
+
+    juce::CodeDocument::Position pos = editorComponent->getCaretPos();
+
+    if (mouseClickEvent != nullptr)
+    {
+        // Convert click coordinates relative to editorComponent into a document position
+        const juce::Point<int> localPt = mouseClickEvent->getEventRelativeTo (editorComponent).getPosition();
+        pos = editorComponent->getPositionAt (localPt.x, localPt.y);
+    }
+
+    const int lineNum = pos.getLineNumber();
+    const juce::String lineText = document.getLine (lineNum);
+    const int col = pos.getIndexInLine();
+
+    return extractIdentifierAt (lineText, col);
+}
 
 const Array<Range<int>> CtrlrLuaMethodCodeEditor::searchForMatchesInDocument(CodeDocument &doc, const String &search) {
 	Array<Range<int>> results;
@@ -1708,33 +1742,75 @@ namespace
         goToDefinitionMenuId   = 1002
     };
 }
-
 void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuToAddTo,
                                                               const juce::MouseEvent *mouseClickEvent)
 {
-    juce::ignoreUnused (mouseClickEvent);
+    hasPopupTargetPosition = false;
+
+    if (editorComponent != nullptr)
+    {
+        if (mouseClickEvent != nullptr)
+        {
+            const juce::Point<int> localPt = mouseClickEvent->getEventRelativeTo (editorComponent).getPosition();
+            popupTargetPosition = editorComponent->getPositionAt (localPt.x, localPt.y);
+            hasPopupTargetPosition = true;
+        }
+        else
+        {
+            // Fallback when triggered via keyboard menu key rather than mouse click
+            popupTargetPosition = editorComponent->getCaretPos();
+            hasPopupTargetPosition = true;
+        }
+    }
+
+    const juce::String symbol = getSymbolAtTargetPosition();
 
     menuToAddTo.addSeparator();
-    menuToAddTo.addItem (registerFunctionMenuId, "Register Function");
-    menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition");
+
+    if (symbol.isNotEmpty())
+    {
+        // Later: check ValueTree first, and only show Register Function when on/near a definition
+        menuToAddTo.addItem (registerFunctionMenuId, "Register Function (" + symbol + ")");
+        menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
+    }
+}
+
+juce::String CtrlrLuaMethodCodeEditor::getSymbolAtTargetPosition() const
+{
+    if (editorComponent == nullptr)
+        return {};
+
+    const juce::CodeDocument::Position pos = hasPopupTargetPosition
+        ? popupTargetPosition
+        : editorComponent->getCaretPos();
+
+    const juce::String lineText = document.getLine (pos.getLineNumber());
+    return extractIdentifierAt (lineText, pos.getIndexInLine());
 }
 
 bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 {
+    const juce::String symbol = getSymbolAtTargetPosition();
+    const int lineNumber = (hasPopupTargetPosition ? popupTargetPosition.getLineNumber()
+                                                   : (editorComponent != nullptr ? editorComponent->getCaretPos().getLineNumber() : 0)) + 1;
+
     switch (menuItemID)
     {
         case registerFunctionMenuId:
-            // TODO: extract symbol at caret/selection and register in ValueTree
+            // Use `symbol` and `lineNumber` (1-based) to validate definition and add to ValueTree
+            juce::ignoreUnused (symbol, lineNumber);
             return true;
 
         case goToDefinitionMenuId:
-            // TODO: look up symbol in ValueTree and jump to method/line
+            // Look up `symbol` in ValueTree and jump to its method/file and line
+            juce::ignoreUnused (symbol);
             return true;
 
         default:
             return false;
     }
 }
+
 void GenericCodeEditorComponent::addPopupMenuItems (PopupMenu &menuToAddTo, const MouseEvent *mouseClickEvent)
 {
 	juce::CodeEditorComponent::addPopupMenuItems (menuToAddTo, mouseClickEvent);
