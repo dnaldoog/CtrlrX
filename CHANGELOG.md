@@ -1,5 +1,11 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.93 12/04/2026
+
+- *FIX*:
+* **MIDI Device Refresh Crash:** Fixed a crash that occurred when changing a panel's MIDI Input, Output, or Controller device (e.g., switching to `-- None`) after running **MIDI -> Refresh MIDI devices**. Open panels now safely detach and re-attach their active device assignments during device re-enumeration.
+- https://github.com/damiensellier/CtrlrX/issues/239#issuecomment-7411787092
+- https://github.com/dnaldoog/CtrlrX/commit/48a37e43fe55e130ccb1621085e2a504d19f2331
 
 ### CtrlrX v8.0.92 12/04/2026
 
