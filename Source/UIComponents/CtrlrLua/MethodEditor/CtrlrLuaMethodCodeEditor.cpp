@@ -26,50 +26,6 @@ void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc
 	editor->grabKeyboardFocus();
 }
 
-juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol) {
-	juce::ValueTree registry = registryOrParent.hasType("LUA_FUNCTION_REGISTRY")
-								   ? registryOrParent
-								   : registryOrParent.getChildWithName("LUA_FUNCTION_REGISTRY");
-
-	if (!registry.isValid())
-		return {};
-
-	for (int i = 0; i < registry.getNumChildren(); ++i) {
-		const juce::ValueTree child = registry.getChild(i);
-		if (child.hasType("FUNCTION") && child.getProperty("name").toString() == symbol) {
-			DBG("Found function entry for symbol: " + symbol + " at index: " + juce::String(i));
-			return child;
-		}
-	}
-	return {};
-}
-
-bool isIdentifierChar(juce::juce_wchar ch) {
-	return juce::CharacterFunctions::isLetterOrDigit(ch) || ch == '_';
-}
-
-juce::String extractIdentifierAt(const juce::String &text, int index) {
-	if (text.isEmpty() || index < 0 || index >= text.length())
-		return {};
-
-	if (!isIdentifierChar(text[index])) {
-		if (index > 0 && isIdentifierChar(text[index - 1]))
-			--index;
-		else
-			return {};
-	}
-
-	int start = index;
-	while (start > 0 && isIdentifierChar(text[start - 1]))
-		--start;
-
-	int end = index;
-	while (end < text.length() && isIdentifierChar(text[end]))
-		++end;
-
-	return text.substring(start, end);
-}
-
 // Returns function name if `line` defines a function, or empty String if not.
 // If `targetSymbol` is non-empty, only matches when the defined name equals `targetSymbol`.
 juce::String matchFunctionDefinitionOnLine(const juce::String &rawLine, const juce::String &targetSymbol = {}) {
@@ -118,6 +74,22 @@ juce::String matchFunctionDefinitionOnLine(const juce::String &rawLine, const ju
 
 	return {};
 }
+
+int findDefinitionLineInText(const juce::String &codeText, const juce::String &symbol) {
+	if (codeText.isEmpty() || symbol.isEmpty())
+		return -1;
+
+	juce::StringArray lines;
+	lines.addLines(codeText);
+
+	for (int i = 0; i < lines.size(); ++i) {
+		if (matchFunctionDefinitionOnLine(lines[i], symbol).isNotEmpty())
+			return i + 1; // 1-based line number
+	}
+
+	return -1;
+}
+
 int findDefinitionLineInDocument (const juce::CodeDocument &doc,
                                   const juce::String &symbol,
                                   int preferredOneBasedLine)
@@ -143,6 +115,96 @@ int findDefinitionLineInDocument (const juce::CodeDocument &doc,
     }
 
     return -1;
+}
+
+bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaMethod *currentMethod,
+									juce::ValueTree &entry, const juce::String &symbol, int &targetLine) {
+	CtrlrLuaMethodManager &methodMgr = owner.getMethodManager();
+
+	for (int i = 0; i < methodMgr.getNumMethods(); ++i) {
+		CtrlrLuaMethod *candidate = methodMgr.getMethodByIndex(i);
+		if (candidate == nullptr || candidate == currentMethod)
+			continue;
+
+		int foundLine = -1;
+		juce::String matchedSnippet;
+
+		if (CtrlrLuaMethodCodeEditor *openEd = candidate->getCodeEditor()) {
+			const juce::CodeDocument &doc = openEd->getCodeDocument();
+			foundLine = findDefinitionLineInDocument(doc, symbol, 1);
+			if (foundLine > 0)
+				matchedSnippet = doc.getLine(foundLine - 1).trim();
+		} else {
+			// Replace getCode() with your CtrlrLuaMethod text accessor if named differently
+			const juce::String rawCode = candidate->getCode();
+			foundLine = findDefinitionLineInText(rawCode, symbol);
+			if (foundLine > 0) {
+				juce::StringArray lines;
+				lines.addLines(rawCode);
+				matchedSnippet = lines[foundLine - 1].trim();
+			}
+		}
+
+		if (foundLine > 0) {
+			targetLine = foundLine;
+			entry.setProperty("method", candidate->getName(), nullptr);
+			entry.setProperty("line", targetLine, nullptr);
+			if (matchedSnippet.isNotEmpty())
+				entry.setProperty("snippet", matchedSnippet, nullptr);
+
+			CtrlrLuaMethodCodeEditor *targetCodeEditor = owner.openAndFocusMethodEditor(candidate->getName());
+			if (targetCodeEditor != nullptr) {
+				jumpEditorToLine(targetCodeEditor->getCodeComponent(), targetCodeEditor->getCodeDocument(), targetLine);
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol) {
+	juce::ValueTree registry = registryOrParent.hasType("LUA_FUNCTION_REGISTRY")
+								   ? registryOrParent
+								   : registryOrParent.getChildWithName("LUA_FUNCTION_REGISTRY");
+
+	if (!registry.isValid())
+		return {};
+
+	for (int i = 0; i < registry.getNumChildren(); ++i) {
+		const juce::ValueTree child = registry.getChild(i);
+		if (child.hasType("FUNCTION") && child.getProperty("name").toString() == symbol) {
+			DBG("Found function entry for symbol: " + symbol + " at index: " + juce::String(i));
+			return child;
+		}
+	}
+	return {};
+}
+
+bool isIdentifierChar(juce::juce_wchar ch) {
+	return juce::CharacterFunctions::isLetterOrDigit(ch) || ch == '_';
+}
+
+juce::String extractIdentifierAt(const juce::String &text, int index) {
+	if (text.isEmpty() || index < 0 || index >= text.length())
+		return {};
+
+	if (!isIdentifierChar(text[index])) {
+		if (index > 0 && isIdentifierChar(text[index - 1]))
+			--index;
+		else
+			return {};
+	}
+
+	int start = index;
+	while (start > 0 && isIdentifierChar(text[start - 1]))
+		--start;
+
+	int end = index;
+	while (end < text.length() && isIdentifierChar(text[end]))
+		++end;
+
+	return text.substring(start, end);
 }
 
 void syncEntryLineIfFound (juce::ValueTree entry,
@@ -1976,8 +2038,23 @@ case goToDefinitionMenuId:
 		// Case 1: Definition is in the currently open method/editor
 		if (targetMethodName.isEmpty() || (method != nullptr && method->getName() == targetMethodName))
 		{
-			syncEntryLineIfFound (entry, document, symbol, targetLine);
-			jumpEditorToLine (editorComponent, document, targetLine);
+			const int foundLine = findDefinitionLineInDocument(document, symbol, targetLine);
+			if (foundLine > 0) {
+				if (foundLine != targetLine) {
+					targetLine = foundLine;
+					entry.setProperty("line", targetLine, nullptr);
+					entry.setProperty("snippet", document.getLine(targetLine - 1).trim(), nullptr);
+				}
+
+				jumpEditorToLine(editorComponent, document, targetLine);
+				return true;
+			}
+
+			if (reregisterAndJumpAcrossMethods(owner, method, entry, symbol, targetLine))
+				return true;
+
+			AW::showMessageBox(AW::Info, "Go to Definition",
+							   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
 			return true;
 		}
 
@@ -1996,8 +2073,23 @@ case goToDefinitionMenuId:
 		juce::CodeDocument &targetDoc = targetCodeEditor->getCodeDocument();
 		juce::CodeEditorComponent *targetEditor = targetCodeEditor->getCodeComponent();
 
-		syncEntryLineIfFound (entry, targetDoc, symbol, targetLine);
-		jumpEditorToLine (targetEditor, targetDoc, targetLine);
+		const int foundLineInTarget = findDefinitionLineInDocument(targetDoc, symbol, targetLine);
+		if (foundLineInTarget > 0) {
+			if (foundLineInTarget != targetLine) {
+				targetLine = foundLineInTarget;
+				entry.setProperty("line", targetLine, nullptr);
+				entry.setProperty("snippet", targetDoc.getLine(targetLine - 1).trim(), nullptr);
+			}
+
+			jumpEditorToLine(targetEditor, targetDoc, targetLine);
+			return true;
+		}
+
+		if (reregisterAndJumpAcrossMethods(owner, targetCodeEditor->getMethod(), entry, symbol, targetLine))
+			return true;
+
+		AW::showMessageBox(AW::Info, "Go to Definition",
+						   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
 		return true;
 	}
 	default:
