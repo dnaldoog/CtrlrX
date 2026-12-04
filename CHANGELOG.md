@@ -1,5 +1,13 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+
+### CtrlrX v8.0.92 12/04/2026
+
+- *FIX*: Removed duplicates from CtrlrLuaApiLookup.cpp  Close missing ()
+- Re-parsed Code base for greater accuracy as original map was parsed from xml file
+- Edited vague binding definitions
+- https://github.com/dnaldoog/CtrlrX/commit/2ae7dd6c0258590e5826f30be53d045263a4dd5a
+
 ### CtrlrX v8.0.91 12/03/2026
 
 - *FIX*: Linux: Lua editor keyboard shortcuts (Save, Find, Duplicate Line, Go to Line, comments, etc.) now work. Find and Replace is bound to Ctrl+R, and Toggle Multi-Line Comment uses Ctrl+Shift+A on Linux.
