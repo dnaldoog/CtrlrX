@@ -8,6 +8,41 @@
 #include "CtrlrLuaManager.h"
 
 namespace {
+
+enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidy = 1003 };
+
+void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
+	if (editor == nullptr)
+		return;
+
+	const int numLines = juce::jmax(1, doc.getNumLines());
+	const int targetLineIdx = juce::jlimit(0, numLines - 1, oneBasedLine - 1);
+
+	const juce::CodeDocument::Position lineStart(doc, targetLineIdx, 0);
+	editor->moveCaretTo(lineStart, false);
+	editor->scrollToLine(targetLineIdx);
+	editor->scrollToKeepCaretOnScreen();
+	editor->grabKeyboardFocus();
+}
+
+juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol) {
+	juce::ValueTree registry = registryOrParent.hasType("LUA_FUNCTION_REGISTRY")
+								   ? registryOrParent
+								   : registryOrParent.getChildWithName("LUA_FUNCTION_REGISTRY");
+
+	if (!registry.isValid())
+		return {};
+
+	for (int i = 0; i < registry.getNumChildren(); ++i) {
+		const juce::ValueTree child = registry.getChild(i);
+		if (child.hasType("FUNCTION") && child.getProperty("name").toString() == symbol) {
+			DBG("Found function entry for symbol: " + symbol + " at index: " + juce::String(i));
+			return child;
+		}
+	}
+	return {};
+}
+
 bool isIdentifierChar(juce::juce_wchar ch) {
 	return juce::CharacterFunctions::isLetterOrDigit(ch) || ch == '_';
 }
@@ -82,6 +117,85 @@ juce::String matchFunctionDefinitionOnLine(const juce::String &rawLine, const ju
 
 	return {};
 }
+int findDefinitionLineInDocument (const juce::CodeDocument &doc,
+                                  const juce::String &symbol,
+                                  int preferredOneBasedLine)
+{
+    const int numLines = doc.getNumLines();
+    if (numLines <= 0 || symbol.isEmpty())
+        return -1;
+
+    const int preferredIdx = juce::jlimit (0, numLines - 1, preferredOneBasedLine - 1);
+
+    if (matchFunctionDefinitionOnLine (doc.getLine (preferredIdx), symbol).isNotEmpty())
+        return preferredIdx + 1;
+
+    for (int offset = 1; offset < numLines; ++offset)
+    {
+        const int below = preferredIdx + offset;
+        if (below < numLines && matchFunctionDefinitionOnLine (doc.getLine (below), symbol).isNotEmpty())
+            return below + 1;
+
+        const int above = preferredIdx - offset;
+        if (above >= 0 && matchFunctionDefinitionOnLine (doc.getLine (above), symbol).isNotEmpty())
+            return above + 1;
+    }
+
+    return -1;
+}
+
+void syncEntryLineIfFound (juce::ValueTree entry,
+                           const juce::CodeDocument &doc,
+                           const juce::String &symbol,
+                           int &lineNumber)
+{
+    const int foundLine = findDefinitionLineInDocument (doc, symbol, lineNumber);
+    if (foundLine <= 0)
+        return;
+
+    if (foundLine != lineNumber)
+    {
+        lineNumber = foundLine;
+        entry.setProperty ("line", lineNumber, nullptr);
+        entry.setProperty ("snippet", doc.getLine (lineNumber - 1).trim(), nullptr);
+    }
+}
+
+juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree) {
+	if (!parentTree.isValid())
+		return {};
+
+	juce::ValueTree registry = parentTree.getChildWithName("LUA_FUNCTION_REGISTRY");
+	if (!registry.isValid()) {
+		registry = juce::ValueTree("LUA_FUNCTION_REGISTRY");
+		parentTree.appendChild(registry, nullptr);
+	}
+	DBG("Function registry found or created: " + registry.toXmlString());
+	return registry;
+}
+
+void registerFunctionEntry(juce::ValueTree registry, const juce::String &symbol, const juce::String &methodName,
+						   const juce::String &filePath, int lineNumber, const juce::String &snippet) {
+	if (!registry.isValid() || symbol.isEmpty())
+		return;
+
+	juce::ValueTree entry = findFunctionEntry(registry, symbol);
+	if (!entry.isValid()) {
+		entry = juce::ValueTree("FUNCTION");
+		registry.appendChild(entry, nullptr);
+	}
+
+	entry.setProperty("name", symbol, nullptr);
+	entry.setProperty("method", methodName, nullptr);
+	entry.setProperty("file", filePath, nullptr);
+	entry.setProperty("line", lineNumber, nullptr);
+	entry.setProperty("snippet", snippet, nullptr);
+	DBG("Registered function entry: " + entry.toXmlString());
+	const int targetLine = static_cast<int>(entry.getProperty("line", 1));
+	const juce::String targetMethodName = entry.getProperty("method").toString();
+	DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
+}
+
 } // namespace
 // A simple popup window to show the Lua suggestions, matching the editor's LookAndFeel
 class LuaSuggestionPopup : public juce::Component, public juce::ListBoxModel {
@@ -1734,14 +1848,7 @@ bool GenericCodeEditorComponent::keyPressed(const juce::KeyPress &key) {
 	// --- 4. DEFAULT JUCE TYPING ---
 	return juce::CodeEditorComponent::keyPressed(key);
 }
-namespace
-{
-    enum FunctionPopupMenuIds
-    {
-        registerFunctionMenuId = 1001,
-        goToDefinitionMenuId   = 1002
-    };
-}
+
 void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuToAddTo,
                                                               const juce::MouseEvent *mouseClickEvent)
 {
@@ -1772,7 +1879,9 @@ void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuT
         // Later: check ValueTree first, and only show Register Function when on/near a definition
         menuToAddTo.addItem (registerFunctionMenuId, "Register Function (" + symbol + ")");
         menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
-    }
+		menuToAddTo.addSeparator();
+		menuToAddTo.addItem(luaTidy, "Lua Tidy");
+	}
 }
 
 juce::String CtrlrLuaMethodCodeEditor::getSymbolAtTargetPosition() const
@@ -1790,25 +1899,89 @@ juce::String CtrlrLuaMethodCodeEditor::getSymbolAtTargetPosition() const
 
 bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 {
-    const juce::String symbol = getSymbolAtTargetPosition();
-    const int lineNumber = (hasPopupTargetPosition ? popupTargetPosition.getLineNumber()
-                                                   : (editorComponent != nullptr ? editorComponent->getCaretPos().getLineNumber() : 0)) + 1;
 
-    switch (menuItemID)
+	DBG("Popup action ID: " + juce::String(menuItemID));
+	const juce::String symbol = getSymbolAtTargetPosition();
+	const int lineNumber =
+		(hasPopupTargetPosition ? popupTargetPosition.getLineNumber()
+								: (editorComponent != nullptr ? editorComponent->getCaretPos().getLineNumber() : 0)) +
+		1;
+
+	switch (menuItemID)
     {
-        case registerFunctionMenuId:
-            // Use `symbol` and `lineNumber` (1-based) to validate definition and add to ValueTree
-            juce::ignoreUnused (symbol, lineNumber);
-            return true;
+	case registerFunctionMenuId: {
+		if (symbol.isEmpty())
+			return true;
 
-        case goToDefinitionMenuId:
-            // Look up `symbol` in ValueTree and jump to its method/file and line
-            juce::ignoreUnused (symbol);
-            return true;
+		const int numLines = juce::jmax(1, document.getNumLines());
+		const int startIdx = juce::jlimit(0, numLines - 1, lineNumber - 1);
 
-        default:
-            return false;
-    }
+		int matchedLineIdx = -1;
+		juce::String matchedSnippet;
+
+		// Check clicked line first, then search the rest of the document for `function <symbol>` or `<symbol> =
+		// function`
+		if (matchFunctionDefinitionOnLine(document.getLine(startIdx), symbol).isNotEmpty()) {
+			matchedLineIdx = startIdx;
+			matchedSnippet = document.getLine(startIdx);
+		} else {
+			for (int i = 0; i < numLines; ++i) {
+				if (matchFunctionDefinitionOnLine(document.getLine(i), symbol).isNotEmpty()) {
+					matchedLineIdx = i;
+					matchedSnippet = document.getLine(i);
+					break;
+				}
+			}
+		}
+
+		if (matchedLineIdx < 0) {
+			juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Register Function",
+												   "No function definition found for \"" + symbol + "\".");
+			return true;
+		}
+
+		juce::ValueTree registry = findOrCreateFunctionRegistry(owner.getComponentTree());
+		const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
+		const juce::String currentFilePath = owner.getComponentTree().getProperty(Ids::luaMethodSource).toString();
+
+		registerFunctionEntry(registry, symbol, currentMethodName, currentFilePath, matchedLineIdx + 1, matchedSnippet);
+		return true;
+	}
+case goToDefinitionMenuId:
+	{
+		if (symbol.isEmpty())
+			return true;
+
+		juce::ValueTree entry = findFunctionEntry (owner.getComponentTree(), symbol);
+		if (! entry.isValid())
+		{
+			juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
+			                                       "Go to Definition",
+			                                       "Function \"" + symbol + "\" is not registered yet.");
+			return true;
+		}
+
+		int targetLine = static_cast<int> (entry.getProperty ("line", 1));
+		const juce::String targetMethodName = entry.getProperty ("method").toString();
+
+		DBG ("Jumping to method: " + targetMethodName + ", line: " + juce::String (targetLine));
+
+		// Case 1: Definition is in the currently open method/editor
+		if (targetMethodName.isEmpty() || (method != nullptr && method->getName() == targetMethodName))
+		{
+			syncEntryLineIfFound (entry, document, symbol, targetLine);
+			jumpEditorToLine (editorComponent, document, targetLine);
+			return true;
+		}
+
+		// Case 2: Definition lives in another method/tab — open it via `owner`, then call
+		// syncEntryLineIfFound + jumpEditorToLine on that target editor and CodeDocument.
+		juce::ignoreUnused (targetMethodName, targetLine);
+		return true;
+	}
+	default:
+		return false;
+	}
 }
 
 void GenericCodeEditorComponent::addPopupMenuItems (PopupMenu &menuToAddTo, const MouseEvent *mouseClickEvent)
