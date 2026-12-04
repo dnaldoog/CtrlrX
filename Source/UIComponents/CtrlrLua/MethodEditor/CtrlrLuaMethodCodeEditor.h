@@ -65,6 +65,8 @@ public:
 	void updateCallTipHighlight();
 
 	void hideCallTip();
+	void populateFunctionPopupMenu(juce::PopupMenu &menuToAddTo, const juce::MouseEvent *mouseClickEvent);
+	bool handleFunctionPopupMenuAction(int menuItemID);
 
 	JUCE_LEAK_DETECTOR(CtrlrLuaMethodCodeEditor)
 
@@ -141,6 +143,8 @@ public:
 	CtrlrLuaMethodCodeEditor &getCtrlrLuaMethodCodeEditor() { return (owner); }
 
 	bool keyPressed(const juce::KeyPress &key) override; // Added v5.6.35
+	void addPopupMenuItems(juce::PopupMenu &menuToAddTo, const juce::MouseEvent *mouseClickEvent) override;
+	void performPopupMenuAction(int menuItemID) override;
 
 private:
 	bool bSensitive;
@@ -148,6 +152,7 @@ private:
 	std::unique_ptr<FindPanel> findPanel;
 	CtrlrLuaMethodCodeEditor &owner;
 	std::unique_ptr<GoToPanel> goToPanel;
+
 CtrlrLuaDebugger& getDebugger();
 	// Remove this from here since it should be in the parent class
 	// juce::Value sharedSearchTabsValue;

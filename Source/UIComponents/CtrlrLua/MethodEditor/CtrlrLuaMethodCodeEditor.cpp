@@ -1700,7 +1700,54 @@ bool GenericCodeEditorComponent::keyPressed(const juce::KeyPress &key) {
 	// --- 4. DEFAULT JUCE TYPING ---
 	return juce::CodeEditorComponent::keyPressed(key);
 }
+namespace
+{
+    enum FunctionPopupMenuIds
+    {
+        registerFunctionMenuId = 1001,
+        goToDefinitionMenuId   = 1002
+    };
+}
 
+void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuToAddTo,
+                                                              const juce::MouseEvent *mouseClickEvent)
+{
+    juce::ignoreUnused (mouseClickEvent);
+
+    menuToAddTo.addSeparator();
+    menuToAddTo.addItem (registerFunctionMenuId, "Register Function");
+    menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition");
+}
+
+bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
+{
+    switch (menuItemID)
+    {
+        case registerFunctionMenuId:
+            // TODO: extract symbol at caret/selection and register in ValueTree
+            return true;
+
+        case goToDefinitionMenuId:
+            // TODO: look up symbol in ValueTree and jump to method/line
+            return true;
+
+        default:
+            return false;
+    }
+}
+void GenericCodeEditorComponent::addPopupMenuItems (PopupMenu &menuToAddTo, const MouseEvent *mouseClickEvent)
+{
+	juce::CodeEditorComponent::addPopupMenuItems (menuToAddTo, mouseClickEvent);
+    owner.populateFunctionPopupMenu (menuToAddTo, mouseClickEvent);
+}
+
+void GenericCodeEditorComponent::performPopupMenuAction (int menuItemID)
+{
+    if (owner.handleFunctionPopupMenuAction (menuItemID))
+        return;
+
+    CodeEditorComponent::performPopupMenuAction (menuItemID);
+}
 /***************************************************************************************/
 
 void CtrlrLuaMethodCodeEditor::duplicateCurrentLine() {
