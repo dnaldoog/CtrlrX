@@ -1,11 +1,12 @@
-#include "stdafx.h"
-#include "CtrlrManager/CtrlrManager.h"
 #include "CtrlrLuaMethodCodeEditor.h"
-#include "CtrlrLuaMethodEditor.h"
-#include "CtrlrPanel/CtrlrPanel.h"
-#include "Methods/CtrlrLuaMethodManager.h"
+#include "CtrlrInlineUtilitiesGUI.h"
 #include "CtrlrLuaDebugger.h"
 #include "CtrlrLuaManager.h"
+#include "CtrlrLuaMethodEditor.h"
+#include "CtrlrManager/CtrlrManager.h"
+#include "CtrlrPanel/CtrlrPanel.h"
+#include "Methods/CtrlrLuaMethodManager.h"
+#include "stdafx.h"
 
 namespace {
 
@@ -1935,8 +1936,10 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		}
 
 		if (matchedLineIdx < 0) {
-			juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Register Function",
-												   "Text for \"" + symbol + "\" is not a function definition.")git ;
+			// juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Register Function",
+			// 									   "Text for \"" + symbol + "\" is not a function definition.");
+			AW::showMessageBox(AW::Info, "Register Function",
+							   "Text for \"" + symbol + "\" is not a function definition.");
 			return true;
 		}
 
@@ -1945,8 +1948,10 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		const juce::String currentFilePath = owner.getComponentTree().getProperty(Ids::luaMethodSource).toString();
 
 		registerFunctionEntry(registry, symbol, currentMethodName, currentFilePath, matchedLineIdx + 1, matchedSnippet);
-					juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Function Registry",
-												   "Function: \"" + symbol + "\" has been registered.");
+					// juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Function Registry",
+					// 							   "Function: \"" + symbol + "\" has been registered.");
+					AW::showMessageBox(AW::Info, "Function Registry",
+							   "Function: \"" + symbol + "\" has been registered.");								   
 		return true;
 	}
 case goToDefinitionMenuId:
@@ -1957,9 +1962,9 @@ case goToDefinitionMenuId:
 		juce::ValueTree entry = findFunctionEntry (owner.getComponentTree(), symbol);
 		if (! entry.isValid())
 		{
-			juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
-			                                       "Go to Definition",
-			                                       "Function \"" + symbol + "\" is not registered yet.");
+			AW::showMessageBox (AW::Info,
+			                    "Go to Definition",
+			                    "Function \"" + symbol + "\" is not registered yet.");
 			return true;
 		}
 
@@ -1976,9 +1981,23 @@ case goToDefinitionMenuId:
 			return true;
 		}
 
-		// Case 2: Definition lives in another method/tab — open it via `owner`, then call
-		// syncEntryLineIfFound + jumpEditorToLine on that target editor and CodeDocument.
-		juce::ignoreUnused (targetMethodName, targetLine);
+		// Case 2: Definition lives in another method/tab
+		DBG ("Entering Case 2 for method: " + targetMethodName);
+		CtrlrLuaMethodCodeEditor *targetCodeEditor = owner.openAndFocusMethodEditor (targetMethodName);
+		if (targetCodeEditor == nullptr)
+		{
+			DBG ("openAndFocusMethodEditor returned nullptr for: " + targetMethodName);
+			AW::showMessageBox (AW::Info,
+			                    "Go to Definition",
+			                    "Method \"" + targetMethodName + "\" was not found.");
+			return true;
+		}
+
+		juce::CodeDocument &targetDoc = targetCodeEditor->getCodeDocument();
+		juce::CodeEditorComponent *targetEditor = targetCodeEditor->getCodeComponent();
+
+		syncEntryLineIfFound (entry, targetDoc, symbol, targetLine);
+		jumpEditorToLine (targetEditor, targetDoc, targetLine);
 		return true;
 	}
 	default:
