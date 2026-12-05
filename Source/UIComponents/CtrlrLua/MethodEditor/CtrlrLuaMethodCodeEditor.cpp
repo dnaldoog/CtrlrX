@@ -22,6 +22,22 @@ struct LuaTableParts
 	bool isTableLiteral = false;
 };
 
+void emitCleanLine(juce::StringArray &outLines, const juce::String &line, int &consecutiveBlankLines,
+				   int maxConsecutiveBlankLines = 1) {
+	const juce::String cleaned = line.trimEnd();
+
+	if (cleaned.isEmpty()) {
+		if (consecutiveBlankLines < maxConsecutiveBlankLines) {
+			outLines.add({});
+			++consecutiveBlankLines;
+		}
+		return;
+	}
+
+	consecutiveBlankLines = 0;
+	outLines.add(cleaned);
+}
+
 bool isKeywordAt (const juce::String &s, int pos, const char *kw)
 {
 	const int len = (int) std::strlen (kw);
@@ -639,6 +655,9 @@ juce::String beautifyLuaSource (const juce::String &source, const juce::String &
 		expandInlineLuaBlocks (collapsedLines[i], lines);
 
 	int indentLevel = 0;
+	int consecutiveBlankLines = 0;
+	const int maxConsecutiveBlankLines = 1; // Set to 2 if you allow up to 2 blank lines
+
 	juce::StringArray formattedLines;
 	formattedLines.ensureStorageAllocated (lines.size());
 
@@ -647,7 +666,7 @@ juce::String beautifyLuaSource (const juce::String &source, const juce::String &
 		const juce::String trimmed = lines[i].trim();
 		if (trimmed.isEmpty())
 		{
-			formattedLines.add ({});
+			emitCleanLine (formattedLines, {}, consecutiveBlankLines, maxConsecutiveBlankLines);
 			continue;
 		}
 
@@ -666,10 +685,16 @@ juce::String beautifyLuaSource (const juce::String &source, const juce::String &
 		for (int d = 0; d < indentLevel; ++d)
 			prefix += indentUnit;
 
-		if (tryFormatTableLine (trimmed, indentLevel, indentUnit, formattedLines))
+		// Capture table lines in a temporary array so each emitted line gets cleaned
+		juce::StringArray tableLines;
+		if (tryFormatTableLine (trimmed, indentLevel, indentUnit, tableLines))
+		{
+			for (int t = 0; t < tableLines.size(); ++t)
+				emitCleanLine (formattedLines, tableLines[t], consecutiveBlankLines, maxConsecutiveBlankLines);
 			continue;
+		}
 
-		formattedLines.add (prefix + trimmed);
+		emitCleanLine (formattedLines, prefix + trimmed, consecutiveBlankLines, maxConsecutiveBlankLines);
 
 		// Adjust indent after this line
 		if (startsWithKeyword (codeOnly, "else") || startsWithKeyword (codeOnly, "elseif"))
@@ -687,7 +712,7 @@ juce::String beautifyLuaSource (const juce::String &source, const juce::String &
 		}
 	}
 
-	return formattedLines.joinIntoString ("\n");
+	return formattedLines.joinIntoString ("\n").trimEnd();
 }
 
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
