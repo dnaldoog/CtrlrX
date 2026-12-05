@@ -314,8 +314,10 @@ for (int i = 0; i < lines.size(); ++i)
 				const juce::String childIndentPrefix = prefix + indentUnit;
 				formattedLines.add (prefix + table.prefix + "{");
 
-				for (int idx = 0; idx < formattedItems.size(); ++idx)
-					formattedLines.add (childIndentPrefix + formattedItems[idx] + ",");
+				for (int idx = 0; idx < formattedItems.size(); ++idx) {
+					const bool isLast = (idx == formattedItems.size() - 1);
+					formattedLines.add(childIndentPrefix + formattedItems[idx] + (isLast ? "" : ","));
+				}
 
 				formattedLines.add (prefix + "}" + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String()));
 			}
