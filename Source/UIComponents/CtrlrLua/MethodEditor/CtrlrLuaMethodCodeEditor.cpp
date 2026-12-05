@@ -12,6 +12,341 @@ namespace {
 
 enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidy = 1003 };
 
+
+namespace {
+
+
+struct LuaTableParts
+{
+	juce::String prefix; // e.g. "myTable = " or "local t = "
+	juce::StringArray items;
+	juce::String suffix; // e.g. "" or trailing comment
+	bool isTableLiteral = false;
+};
+
+// Detects a single-line table assignment/expression like:
+//   myTable = {john=true,"hi",x=false,}
+// Returns false if it spans multiple lines, has nested braces/parens, or isn't a single {...} block.
+bool parseSimpleSingleLineTable (const juce::String &trimmedLine, LuaTableParts &out)
+{
+	const int openBrace = trimmedLine.indexOfChar ('{');
+	if (openBrace < 0)
+		return false;
+
+	// Ensure there is only one top-level {...} pair on this line
+	int braceDepth = 0;
+	int parenDepth = 0;
+	bool inSingle = false;
+	bool inDouble = false;
+	int closeBrace = -1;
+
+	for (int i = 0; i < trimmedLine.length(); ++i)
+	{
+		const juce::juce_wchar c = trimmedLine[i];
+
+		if (! inSingle && ! inDouble && c == '-' && i + 1 < trimmedLine.length() && trimmedLine[i + 1] == '-')
+		{
+			if (closeBrace < 0)
+				return false; // Comment before closing brace -> keep multi-line/as-is
+			break;
+		}
+
+		if (! inDouble && c == '\'')
+			inSingle = ! inSingle;
+		else if (! inSingle && c == '"')
+			inDouble = ! inDouble;
+		else if ((inSingle || inDouble) && c == '\\' && i + 1 < trimmedLine.length())
+		{
+			++i;
+			continue;
+		}
+		else if (! inSingle && ! inDouble)
+		{
+			if (c == '{')
+			{
+				if (++braceDepth > 1)
+					return false; // Nested table -> prefer multi-line
+			}
+			else if (c == '}')
+			{
+				--braceDepth;
+				if (braceDepth == 0 && closeBrace < 0)
+					closeBrace = i;
+				else if (braceDepth < 0)
+					return false;
+			}
+			else if (c == '(')
+			{
+				++parenDepth;
+			}
+			else if (c == ')')
+			{
+				--parenDepth;
+			}
+		}
+	}
+
+	if (inSingle || inDouble || braceDepth != 0 || parenDepth != 0 || closeBrace <= openBrace)
+		return false;
+
+	out.prefix = trimmedLine.substring (0, openBrace).trimEnd();
+	if (out.prefix.isNotEmpty())
+		out.prefix += " ";
+
+	out.suffix = trimmedLine.substring (closeBrace + 1).trim();
+	out.isTableLiteral = true;
+
+	const juce::String inner = trimmedLine.substring (openBrace + 1, closeBrace);
+
+	// Split inner items on top-level commas (outside quotes)
+	bool qSingle = false;
+	bool qDouble = false;
+	int itemStart = 0;
+
+	for (int i = 0; i <= inner.length(); ++i)
+	{
+		const bool atEnd = (i == inner.length());
+		const juce::juce_wchar c = atEnd ? (juce::juce_wchar) ',' : inner[i];
+
+		if (! atEnd)
+		{
+			if (! qDouble && c == '\'')
+				qSingle = ! qSingle;
+			else if (! qSingle && c == '"')
+				qDouble = ! qDouble;
+			else if ((qSingle || qDouble) && c == '\\' && i + 1 < inner.length())
+			{
+				++i;
+				continue;
+			}
+		}
+
+		if (atEnd || (! qSingle && ! qDouble && c == ','))
+		{
+			juce::String piece = inner.substring (itemStart, i).trim();
+			if (piece.isNotEmpty())
+				out.items.add (piece);
+			itemStart = i + 1;
+		}
+	}
+
+	return true;
+}
+
+juce::String formatSingleAssignmentSpaces (const juce::String &item)
+{
+	// Space around single '=' (not '==', '~=', '<=', '>=') outside quotes
+	juce::String result;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	for (int i = 0; i < item.length(); ++i)
+	{
+		const juce::juce_wchar c = item[i];
+		const juce::juce_wchar prev = (i > 0) ? item[i - 1] : 0;
+		const juce::juce_wchar next = (i + 1 < item.length()) ? item[i + 1] : 0;
+
+		if (! inDouble && c == '\'')
+			inSingle = ! inSingle;
+		else if (! inSingle && c == '"')
+			inDouble = ! inDouble;
+		else if ((inSingle || inDouble) && c == '\\' && i + 1 < item.length())
+		{
+			result += c;
+			result += next;
+			++i;
+			continue;
+		}
+
+		if (! inSingle && ! inDouble && c == '=' && prev != '=' && prev != '~' && prev != '<' && prev != '>' && next != '=')
+		{
+			result = result.trimEnd() + " = ";
+			while (i + 1 < item.length() && (item[i + 1] == ' ' || item[i + 1] == '\t'))
+				++i;
+			continue;
+		}
+
+		result += c;
+	}
+
+	return result.trim();
+}
+
+
+bool startsWithKeyword (const juce::String &trimmed, const juce::String &kw)
+{
+	if (! trimmed.startsWith (kw))
+		return false;
+
+	if (trimmed.length() == kw.length())
+		return true;
+
+	const juce::juce_wchar next = trimmed[kw.length()];
+	return ! (juce::CharacterFunctions::isLetterOrDigit (next) || next == '_');
+}
+
+juce::String stripLuaLineForIndentCheck (const juce::String &rawLine)
+{
+	juce::String out;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	const int len = rawLine.length();
+	for (int i = 0; i < len; ++i)
+	{
+		const juce::juce_wchar c = rawLine[i];
+
+		if (! inSingle && ! inDouble && c == '-' && i + 1 < len && rawLine[i + 1] == '-')
+		{
+			// Check for long comment --[[ ... ]]
+			if (i + 3 < len && rawLine[i + 2] == '[' && rawLine[i + 3] == '[')
+			{
+				const int closeIdx = rawLine.indexOf (i + 4, "]]");
+				if (closeIdx >= 0)
+				{
+					i = closeIdx + 1;
+					continue;
+				}
+			}
+			break; // Rest of line is a line comment
+		}
+
+		if (! inDouble && c == '\'')
+			inSingle = ! inSingle;
+		else if (! inSingle && c == '"')
+			inDouble = ! inDouble;
+		else if ((inSingle || inDouble) && c == '\\' && i + 1 < len)
+		{
+			++i; // Skip escaped character inside string
+			continue;
+		}
+
+		if (! inSingle && ! inDouble)
+			out += c;
+	}
+
+	return out.trim();
+}
+
+int countBlockOpeners (const juce::String &codePart)
+{
+	// Split roughly by whitespace/tokens while ignoring strings already stripped
+	juce::StringArray tokens;
+	tokens.addTokens (codePart, " \t(){},;=", "");
+	tokens.removeEmptyStrings();
+
+	int delta = 0;
+	for (int i = 0; i < tokens.size(); ++i)
+	{
+		const juce::String &t = tokens[i];
+		if (t == "function" || t == "then" || t == "do" || t == "repeat")
+		{
+			// Note: "function" inside "local x = function()" or "function foo()" both open a block
+			++delta;
+		}
+		else if (t == "end")
+		{
+			// Inline "function() ... end" on the same line cancels out
+			--delta;
+		}
+	}
+
+	return delta;
+}
+
+juce::String beautifyLuaSource (const juce::String &source, const juce::String &indentUnit = "\t")
+{
+	juce::StringArray lines;
+	lines.addLines (source);
+
+	int indentLevel = 0;
+	juce::StringArray formattedLines;
+	formattedLines.ensureStorageAllocated (lines.size());
+
+for (int i = 0; i < lines.size(); ++i)
+	{
+		const juce::String trimmed = lines[i].trim();
+		if (trimmed.isEmpty())
+		{
+			formattedLines.add ({});
+			continue;
+		}
+
+		const juce::String codeOnly = stripLuaLineForIndentCheck (trimmed);
+
+		// Dedent before closing / mid-block keywords on this line
+		if (startsWithKeyword (codeOnly, "end")
+			|| startsWithKeyword (codeOnly, "until")
+			|| startsWithKeyword (codeOnly, "else")
+			|| startsWithKeyword (codeOnly, "elseif"))
+		{
+			indentLevel = juce::jmax (0, indentLevel - 1);
+		}
+
+		juce::String prefix;
+		for (int d = 0; d < indentLevel; ++d)
+			prefix += indentUnit;
+
+		// Check single-line table literals against line-length / item-count thresholds
+		const int baseIndentWidth = indentLevel * 4;
+		const int maxLineLength = 10;
+		const int maxInlineItems = 3;
+
+		LuaTableParts table;
+		if (parseSimpleSingleLineTable (trimmed, table))
+		{
+			juce::StringArray formattedItems;
+			for (int idx = 0; idx < table.items.size(); ++idx)
+				formattedItems.add (formatSingleAssignmentSpaces (table.items[idx]));
+
+			const juce::String inlineCandidate = table.prefix + "{" + formattedItems.joinIntoString (", ") + "}"
+			                                   + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String());
+
+			const bool exceedsWidth = (baseIndentWidth + inlineCandidate.length()) > maxLineLength;
+			const bool exceedsCount = formattedItems.size() > maxInlineItems;
+
+			if (! exceedsWidth && ! exceedsCount)
+			{
+				formattedLines.add (prefix + inlineCandidate);
+			}
+			else
+			{
+				const juce::String childIndentPrefix = prefix + indentUnit;
+				formattedLines.add (prefix + table.prefix + "{");
+
+				for (int idx = 0; idx < formattedItems.size(); ++idx)
+					formattedLines.add (childIndentPrefix + formattedItems[idx] + ",");
+
+				formattedLines.add (prefix + "}" + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String()));
+			}
+
+			continue;
+		}
+
+		formattedLines.add (prefix + trimmed);
+
+		// Adjust indent after this line
+		if (startsWithKeyword (codeOnly, "else") || startsWithKeyword (codeOnly, "elseif"))
+		{
+			++indentLevel;
+		}
+		else
+		{
+			// Count openers/closers in codeOnly (excluding leading else/elseif already handled)
+			juce::String scanPart = codeOnly;
+			if (startsWithKeyword (scanPart, "elseif"))
+				scanPart = scanPart.fromFirstOccurrenceOf ("then", false, false);
+
+			indentLevel = juce::jmax (0, indentLevel + countBlockOpeners (scanPart));
+		}
+	}
+
+	return formattedLines.joinIntoString ("\n");
+}
+
+} // namespace
+
+
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
 	if (editor == nullptr)
 		return;
@@ -1943,7 +2278,7 @@ void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuT
         menuToAddTo.addItem (registerFunctionMenuId, "Register Function (" + symbol + ")");
         menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
 		menuToAddTo.addSeparator();
-		menuToAddTo.addItem(luaTidy, "Lua Tidy");
+		menuToAddTo.addItem(luaTidy, "Beautify Code (Lua Tidy)");
 	}
 }
 
@@ -2090,6 +2425,20 @@ case goToDefinitionMenuId:
 
 		AW::showMessageBox(AW::Info, "Go to Definition",
 						   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
+		return true;
+	}
+	case luaTidy:
+	{
+		const juce::String originalText = document.getAllContent();
+		const juce::String formattedText = beautifyLuaSource (originalText, "\t");
+
+		if (formattedText != originalText)
+		{
+			document.newTransaction();
+			document.deleteSection (0, document.getNumCharacters());
+			document.insertText (0, formattedText);
+		}
+
 		return true;
 	}
 	default:
