@@ -22,6 +22,233 @@ struct LuaTableParts
 	bool isTableLiteral = false;
 };
 
+bool isKeywordAt (const juce::String &s, int pos, const char *kw)
+{
+	const int len = (int) std::strlen (kw);
+	if (pos < 0 || pos + len > s.length())
+		return false;
+
+	if (s.substring (pos, pos + len) != kw)
+		return false;
+
+	const juce::juce_wchar before = (pos > 0) ? s[pos - 1] : 0;
+	const juce::juce_wchar after  = (pos + len < s.length()) ? s[pos + len] : 0;
+
+	const bool beforeIdent = (before == '_') || juce::CharacterFunctions::isLetterOrDigit (before);
+	const bool afterIdent  = (after == '_')  || juce::CharacterFunctions::isLetterOrDigit (after);
+
+	return ! beforeIdent && ! afterIdent;
+}
+
+int findMatchingCloseParen (const juce::String &s, int openParenIndex)
+{
+	int depth = 0;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	for (int i = openParenIndex; i < s.length(); ++i)
+	{
+		const juce::juce_wchar c = s[i];
+		const juce::juce_wchar next = (i + 1 < s.length()) ? s[i + 1] : 0;
+
+		if (! inSingle && ! inDouble && c == '-' && next == '-')
+			break;
+
+		if (! inDouble && c == '\'')
+			inSingle = ! inSingle;
+		else if (! inSingle && c == '"')
+			inDouble = ! inDouble;
+		else if ((inSingle || inDouble) && c == '\\' && next != 0)
+		{
+			++i;
+			continue;
+		}
+		else if (! inSingle && ! inDouble)
+		{
+			if (c == '(')
+				++depth;
+			else if (c == ')')
+			{
+				--depth;
+				if (depth == 0)
+					return i;
+			}
+		}
+	}
+
+	return -1;
+}
+
+// Splits a single line into separate lines at:
+//   - function name(...)  -> break right after ')'
+//   - then                 -> break right after 'then'
+//   - else                 -> break before and after 'else'
+//   - elseif ... then      -> break before 'elseif' and after 'then'
+//   - end                  -> break before 'end' (and after 'end' if followed by more code)
+void expandInlineLuaBlocks (const juce::String &line, juce::StringArray &outLines)
+{
+	const juce::String trimmed = line.trim();
+	if (trimmed.isEmpty())
+	{
+		outLines.add ({});
+		return;
+	}
+
+	// If there is a single-line table literal on this line, keep it intact for tryFormatTableLine
+	// unless it contains inline control/function keywords outside strings.
+	juce::String current;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	auto flushCurrent = [&]()
+	{
+		const juce::String t = current.trim();
+		if (t.isNotEmpty())
+			outLines.add (t);
+		current.clear();
+	};
+
+	for (int i = 0; i < trimmed.length(); ++i)
+	{
+		const juce::juce_wchar c = trimmed[i];
+		const juce::juce_wchar next = (i + 1 < trimmed.length()) ? trimmed[i + 1] : 0;
+
+		if (! inSingle && ! inDouble && c == '-' && next == '-')
+		{
+			current += trimmed.substring (i);
+			break;
+		}
+
+		if (! inDouble && c == '\'')
+		{
+			inSingle = ! inSingle;
+			current += c;
+			continue;
+		}
+		if (! inSingle && c == '"')
+		{
+			inDouble = ! inDouble;
+			current += c;
+			continue;
+		}
+		if ((inSingle || inDouble) && c == '\\' && next != 0)
+		{
+			current += c;
+			current += next;
+			++i;
+			continue;
+		}
+
+		if (inSingle || inDouble)
+		{
+			current += c;
+			continue;
+		}
+
+		// 1. "function ... (...)" -> break right after matching ')'
+		if (isKeywordAt (trimmed, i, "function"))
+		{
+			const int openParen = trimmed.indexOfChar (i + 8, '(');
+			if (openParen >= 0)
+			{
+				const int closeParen = findMatchingCloseParen (trimmed, openParen);
+				if (closeParen > openParen)
+				{
+					current += trimmed.substring (i, closeParen + 1);
+					flushCurrent();
+					i = closeParen;
+					continue;
+				}
+			}
+		}
+
+		// 2. "else" or "elseif" -> break before keyword
+		if (isKeywordAt (trimmed, i, "elseif") || isKeywordAt (trimmed, i, "else"))
+		{
+			flushCurrent();
+			current += trimmed[i];
+			continue;
+		}
+
+		// 3. "then" -> include "then", then break after it
+		if (isKeywordAt (trimmed, i, "then"))
+		{
+			current += "then";
+			flushCurrent();
+			i += 3; // loop increments by 1 -> moves past "then"
+			continue;
+		}
+
+		// 4. "end" -> break before "end", emit "end", then break after it
+		if (isKeywordAt (trimmed, i, "end"))
+		{
+			flushCurrent();
+			outLines.add ("end");
+			i += 2; // loop increments by 1 -> moves past "end"
+			continue;
+		}
+
+		current += c;
+	}
+
+	flushCurrent();
+}
+
+bool splitTrailingInlineEnd (const juce::String &trimmedLine,
+                             juce::String &beforeEndOut,
+                             juce::String &endTokenOut)
+{
+	// Strip trailing -- line comment for scanning if needed, while preserving code
+	int commentPos = -1;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	for (int i = 0; i < trimmedLine.length(); ++i)
+	{
+		const juce::juce_wchar c = trimmedLine[i];
+		const juce::juce_wchar next = (i + 1 < trimmedLine.length()) ? trimmedLine[i + 1] : 0;
+
+		if (! inSingle && ! inDouble && c == '-' && next == '-')
+		{
+			commentPos = i;
+			break;
+		}
+
+		if (! inDouble && c == '\'')
+			inSingle = ! inSingle;
+		else if (! inSingle && c == '"')
+			inDouble = ! inDouble;
+		else if ((inSingle || inDouble) && c == '\\' && next != 0)
+		{
+			++i;
+		}
+	}
+
+	const juce::String codePart = (commentPos >= 0 ? trimmedLine.substring (0, commentPos) : trimmedLine).trimEnd();
+	const juce::String trailingComment = (commentPos >= 0 ? trimmedLine.substring (commentPos).trim() : juce::String());
+
+	if (codePart.length() < 3 || ! codePart.endsWith ("end"))
+		return false;
+
+	const int endStart = codePart.length() - 3;
+	const juce::juce_wchar charBeforeEnd = (endStart > 0) ? codePart[endStart - 1] : 0;
+
+	// Ensure 'end' is a standalone keyword token, not part of an identifier (e.g. 'append')
+	const bool isIdentChar = (charBeforeEnd == '_')
+		|| juce::CharacterFunctions::isLetterOrDigit (charBeforeEnd);
+	if (isIdentChar)
+		return false;
+
+	const juce::String beforeEnd = codePart.substring (0, endStart).trimEnd();
+	if (beforeEnd.isEmpty())
+		return false; // Already a standalone 'end' line
+
+	beforeEndOut = beforeEnd;
+	endTokenOut = trailingComment.isNotEmpty() ? ("end " + trailingComment) : juce::String ("end");
+	return true;
+}
+
+
 void appendCharOutsideQuotesOrComment(const juce::String &source, juce::StringArray &collapsedLines) {
 	juce::StringArray rawLines;
 	rawLines.addLines(source);
@@ -404,14 +631,19 @@ int countBlockOpeners (const juce::String &codePart)
 
 juce::String beautifyLuaSource (const juce::String &source, const juce::String &indentUnit = "\t")
 {
+	juce::StringArray collapsedLines;
+	appendCharOutsideQuotesOrComment (source, collapsedLines);
+
 	juce::StringArray lines;
-	appendCharOutsideQuotesOrComment(source, lines);
+	for (int i = 0; i < collapsedLines.size(); ++i)
+		expandInlineLuaBlocks (collapsedLines[i], lines);
 
 	int indentLevel = 0;
 	juce::StringArray formattedLines;
 	formattedLines.ensureStorageAllocated (lines.size());
 
-	for (int i = 0; i < lines.size(); ++i) {
+	for (int i = 0; i < lines.size(); ++i)
+	{
 		const juce::String trimmed = lines[i].trim();
 		if (trimmed.isEmpty())
 		{
@@ -434,7 +666,7 @@ juce::String beautifyLuaSource (const juce::String &source, const juce::String &
 		for (int d = 0; d < indentLevel; ++d)
 			prefix += indentUnit;
 
-		if (tryFormatTableLine(trimmed, indentLevel, indentUnit, formattedLines))
+		if (tryFormatTableLine (trimmed, indentLevel, indentUnit, formattedLines))
 			continue;
 
 		formattedLines.add (prefix + trimmed);
@@ -2388,6 +2620,9 @@ void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuT
         // Later: check ValueTree first, and only show Register Function when on/near a definition
         menuToAddTo.addItem (registerFunctionMenuId, "Register Function (" + symbol + ")");
         menuToAddTo.addItem (goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
+	}
+	if (document.getNumCharacters() > 0) // or always: menu.addItem (1003, "luaTidy");
+	{
 		menuToAddTo.addSeparator();
 		menuToAddTo.addItem(luaTidy, "Beautify Code (Lua Tidy)");
 	}
