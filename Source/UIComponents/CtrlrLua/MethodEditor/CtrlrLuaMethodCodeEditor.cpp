@@ -22,6 +22,78 @@ struct LuaTableParts
 	bool isTableLiteral = false;
 };
 
+void appendCharOutsideQuotesOrComment(const juce::String &source, juce::StringArray &collapsedLines) {
+	juce::StringArray rawLines;
+	rawLines.addLines(source);
+
+	juce::String pending;
+	int tableBraceDepth = 0;
+	bool inSingle = false;
+	bool inDouble = false;
+
+	for (int i = 0; i < rawLines.size(); ++i) {
+		const juce::String trimmed = rawLines[i].trim();
+
+		if (tableBraceDepth == 0) {
+			if (trimmed.isEmpty()) {
+				collapsedLines.add({});
+				continue;
+			}
+
+			pending = trimmed;
+		} else {
+			if (trimmed.isEmpty())
+				continue;
+
+			pending += " " + trimmed;
+		}
+
+		// Scan pending to see if table braces are balanced
+		tableBraceDepth = 0;
+		inSingle = false;
+		inDouble = false;
+		bool sawAnyBrace = false;
+
+		for (int cIdx = 0; cIdx < pending.length(); ++cIdx) {
+			const juce::juce_wchar c = pending[cIdx];
+			const juce::juce_wchar next = (cIdx + 1 < pending.length()) ? pending[cIdx + 1] : 0;
+
+			if (!inSingle && !inDouble && c == '-' && next == '-')
+				break; // Rest of line is a comment
+
+			if (!inDouble && c == '\'')
+				inSingle = !inSingle;
+			else if (!inSingle && c == '"')
+				inDouble = !inDouble;
+			else if ((inSingle || inDouble) && c == '\\' && next != 0) {
+				++cIdx;
+				continue;
+			} else if (!inSingle && !inDouble) {
+				if (c == '{') {
+					sawAnyBrace = true;
+					++tableBraceDepth;
+				} else if (c == '}') {
+					--tableBraceDepth;
+				}
+			}
+		}
+
+		if (tableBraceDepth <= 0) {
+			tableBraceDepth = 0;
+			collapsedLines.add(pending);
+			pending.clear();
+		} else if (!sawAnyBrace) {
+			// Safety fallback if braces were unbalanced
+			collapsedLines.add(pending);
+			pending.clear();
+			tableBraceDepth = 0;
+		}
+	}
+
+	if (pending.isNotEmpty())
+		collapsedLines.add(pending);
+}
+
 bool parseSingleLineTable (const juce::String &trimmedLine, LuaTableParts &out)
 {
 	const int openBrace = trimmedLine.indexOfChar ('{');
@@ -180,7 +252,74 @@ juce::String formatSingleAssignmentSpaces (const juce::String &item)
 
 	return result.trim();
 }
+bool tryFormatTableLine(const juce::String &trimmed, int indentLevel, const juce::String &indentUnit,
+						juce::StringArray &outLines, int maxInlineItems = 10) {
+	LuaTableParts table;
+	if (!parseSingleLineTable(trimmed, table))
+		return false;
 
+	const int baseIndentWidth = indentLevel * 4;
+	const int maxLineLength = 80;
+	const int nestedMaxInlineItems = 1;
+
+	juce::String prefix;
+	for (int d = 0; d < indentLevel; ++d)
+		prefix += indentUnit;
+
+	juce::StringArray inlineItems;
+	bool hasNestedTable = false;
+
+	for (int idx = 0; idx < table.items.size(); ++idx) {
+		const juce::String &rawItem = table.items[idx];
+		if (rawItem.containsChar('{'))
+			hasNestedTable = true;
+
+		LuaTableParts subTable;
+		if (parseSingleLineTable(rawItem, subTable)) {
+			juce::StringArray subInline;
+			for (int s = 0; s < subTable.items.size(); ++s)
+				subInline.add(formatSingleAssignmentSpaces(subTable.items[s]));
+
+			inlineItems.add(subTable.prefix + "{" + subInline.joinIntoString(", ") + "}" +
+							(subTable.suffix.isNotEmpty() ? (" " + subTable.suffix) : juce::String()));
+		} else {
+			inlineItems.add(formatSingleAssignmentSpaces(rawItem));
+		}
+	}
+
+	const juce::String inlineCandidate = table.prefix + "{" + inlineItems.joinIntoString(", ") + "}" +
+										 (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String());
+
+	const bool exceedsWidth = (baseIndentWidth + inlineCandidate.length()) > maxLineLength;
+	const bool exceedsCount = inlineItems.size() > maxInlineItems;
+
+	if (!exceedsWidth && !exceedsCount && !hasNestedTable) {
+		outLines.add(prefix + inlineCandidate);
+		return true;
+	}
+
+	const juce::String childPrefix = prefix + indentUnit;
+	outLines.add(prefix + table.prefix + "{");
+
+	for (int idx = 0; idx < table.items.size(); ++idx) {
+		const bool isLast = (idx == table.items.size() - 1);
+		const juce::String comma = isLast ? "" : ",";
+
+		juce::StringArray subLines;
+		// Nested tables use nestedMaxInlineItems (2) instead of the outer threshold (10)
+		if (tryFormatTableLine(table.items[idx], indentLevel + 1, indentUnit, subLines, nestedMaxInlineItems)) {
+			if (comma.isNotEmpty() && subLines.size() > 0)
+				subLines.set(subLines.size() - 1, subLines[subLines.size() - 1] + comma);
+
+			outLines.addArray(subLines);
+		} else {
+			outLines.add(childPrefix + formatSingleAssignmentSpaces(table.items[idx]) + comma);
+		}
+	}
+
+	outLines.add(prefix + "}" + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String()));
+	return true;
+}
 
 bool startsWithKeyword (const juce::String &trimmed, const juce::String &kw)
 {
@@ -266,14 +405,13 @@ int countBlockOpeners (const juce::String &codePart)
 juce::String beautifyLuaSource (const juce::String &source, const juce::String &indentUnit = "\t")
 {
 	juce::StringArray lines;
-	lines.addLines (source);
+	appendCharOutsideQuotesOrComment(source, lines);
 
 	int indentLevel = 0;
 	juce::StringArray formattedLines;
 	formattedLines.ensureStorageAllocated (lines.size());
 
-for (int i = 0; i < lines.size(); ++i)
-	{
+	for (int i = 0; i < lines.size(); ++i) {
 		const juce::String trimmed = lines[i].trim();
 		if (trimmed.isEmpty())
 		{
@@ -296,43 +434,8 @@ for (int i = 0; i < lines.size(); ++i)
 		for (int d = 0; d < indentLevel; ++d)
 			prefix += indentUnit;
 
-		// Check single-line table literals against line-length / item-count thresholds
-		const int baseIndentWidth = indentLevel * 4;
-		const int maxLineLength = 10;
-		const int maxInlineItems = 3;
-
-		LuaTableParts table;
-		if (parseSingleLineTable (trimmed, table))
-		{
-			juce::StringArray formattedItems;
-			for (int idx = 0; idx < table.items.size(); ++idx)
-				formattedItems.add (formatSingleAssignmentSpaces (table.items[idx]));
-
-			const juce::String inlineCandidate = table.prefix + "{" + formattedItems.joinIntoString (", ") + "}"
-			                                   + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String());
-
-			const bool exceedsWidth = (baseIndentWidth + inlineCandidate.length()) > maxLineLength;
-			const bool exceedsCount = formattedItems.size() > maxInlineItems;
-
-			if (! exceedsWidth && ! exceedsCount)
-			{
-				formattedLines.add (prefix + inlineCandidate);
-			}
-			else
-			{
-				const juce::String childIndentPrefix = prefix + indentUnit;
-				formattedLines.add (prefix + table.prefix + "{");
-
-				for (int idx = 0; idx < formattedItems.size(); ++idx) {
-					const bool isLast = (idx == formattedItems.size() - 1);
-					formattedLines.add(childIndentPrefix + formattedItems[idx] + (isLast ? "" : ","));
-				}
-
-				formattedLines.add (prefix + "}" + (table.suffix.isNotEmpty() ? (" " + table.suffix) : juce::String()));
-			}
-
+		if (tryFormatTableLine(trimmed, indentLevel, indentUnit, formattedLines))
 			continue;
-		}
 
 		formattedLines.add (prefix + trimmed);
 
