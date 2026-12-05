@@ -429,6 +429,11 @@ class CtrlrPanel : public juce::ValueTree::Listener,
 		static const Array<int, CriticalSection> globalsFromString(const String &globalsString);
 		static void wrapForLua(lua_State *L);
 
+		/* recording of registered function getters in ValueTree*/
+		void unregisterGtdSymbol(const juce::String &symbolName);
+		void registerGtdSymbol(const juce::String &symbolName, int position, int line);
+		bool isSymbolRegisteredForGtd(const juce::String &symbolName) const;
+
 		/* Instance information methods */
 		const String getPanelInstanceID();
 		const String getPanelInstanceManufacturerID();

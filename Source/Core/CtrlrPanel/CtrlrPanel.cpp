@@ -15,6 +15,40 @@
 #include "JuceClasses/LMemoryBlock.h"
 #include "stdafx.h"
 
+namespace {
+const juce::String gtdSymbolDelimiter = "|";
+
+juce::StringArray getRegisteredGtdSymbolsFromTree(const juce::ValueTree &tree) {
+	juce::StringArray symbols;
+	if (!tree.isValid() || !tree.hasProperty(Ids::luaRegisteredGtdSymbols))
+		return symbols;
+
+	const juce::String raw = tree.getProperty(Ids::luaRegisteredGtdSymbols).toString();
+	if (raw.isNotEmpty())
+		symbols.addTokens(raw, gtdSymbolDelimiter, "\"");
+
+	symbols.trim();
+	symbols.removeEmptyStrings(true);
+	symbols.removeDuplicates(false);
+	return symbols;
+}
+
+void writeRegisteredGtdSymbolsToTree(juce::ValueTree &tree, const juce::StringArray &symbols) {
+	if (!tree.isValid())
+		return;
+
+	juce::StringArray cleaned(symbols);
+	cleaned.trim();
+	cleaned.removeEmptyStrings(true);
+	cleaned.removeDuplicates(false);
+
+	if (cleaned.isEmpty())
+		tree.removeProperty(Ids::luaRegisteredGtdSymbols, nullptr);
+	else
+		tree.setProperty(Ids::luaRegisteredGtdSymbols, cleaned.joinIntoString(gtdSymbolDelimiter), nullptr);
+}
+} // namespace
+
 CtrlrPanel::CtrlrPanel(CtrlrManager &_owner)
 	: owner(_owner),
 	  panelTree(Ids::panel),
@@ -2307,7 +2341,13 @@ Result CtrlrPanel::restoreState(const ValueTree &savedState) {
 	if (savedState.getChildWithName(Ids::panelResources).isValid()) {
 		getResourceManager().restoreSavedState(savedState.getChildWithName(Ids::panelResources));
 	}
+	juce::StringArray registeredGtdSymbols;
 
+	if (panelTree.hasProperty(Ids::luaRegisteredGtdSymbols)) {
+		const juce::String rawSymbols = panelTree.getProperty(Ids::luaRegisteredGtdSymbols).toString();
+		if (rawSymbols.isNotEmpty())
+			registeredGtdSymbols.addTokens(rawSymbols, ";", "\"");
+	}
 	resourceImportFinished();
 
 	// No modifications at this point
@@ -2329,4 +2369,55 @@ Result CtrlrPanel::restoreState(const ValueTree &savedState) {
 		bootstrapPanel();
 	}
 	return Result::ok();
+}
+// Example on CtrlrPanel (using your CtrlrIds.h identifiers)
+bool CtrlrPanel::isSymbolRegisteredForGtd(const juce::String &symbolName) const {
+	const juce::ValueTree container = panelTree.getChildWithName(Ids::luaRegisteredGtdSymbols);
+	if (!container.isValid())
+		return false;
+
+	for (int i = 0; i < container.getNumChildren(); ++i) {
+		if (container.getChild(i).getProperty(Ids::luaGtdName).toString() == symbolName)
+			return true;
+	}
+
+	return false;
+}
+
+void CtrlrPanel::registerGtdSymbol(const juce::String &symbolName, int position, int line) {
+	const juce::String trimmedName = symbolName.trim();
+	if (trimmedName.isEmpty())
+		return;
+
+	juce::ValueTree container = panelTree.getChildWithName(Ids::luaRegisteredGtdSymbols);
+	if (!container.isValid()) {
+		container = juce::ValueTree(Ids::luaRegisteredGtdSymbols);
+		panelTree.addChild(container, -1, nullptr);
+	}
+
+	for (int i = 0; i < container.getNumChildren(); ++i) {
+		juce::ValueTree child = container.getChild(i);
+		if (child.getProperty(Ids::luaGtdName).toString() == trimmedName) {
+			child.setProperty(Ids::luaGtdPosition, position, nullptr);
+			child.setProperty(Ids::luaGtdLine, line, nullptr);
+			return;
+		}
+	}
+
+	juce::ValueTree entry(Ids::luaRegisteredGtdSymbols);
+	entry.setProperty(Ids::luaGtdName, trimmedName, nullptr);
+	entry.setProperty(Ids::luaGtdPosition, position, nullptr);
+	entry.setProperty(Ids::luaGtdLine, line, nullptr);
+	container.addChild(entry, -1, nullptr);
+}
+
+void CtrlrPanel::unregisterGtdSymbol(const juce::String &symbolName) {
+	juce::ValueTree container = panelTree.getChildWithName(Ids::luaRegisteredGtdSymbols);
+	if (!container.isValid())
+		return;
+
+	for (int i = container.getNumChildren() - 1; i >= 0; --i) {
+		if (container.getChild(i).getProperty(Ids::luaGtdName).toString() == symbolName)
+			container.removeChild(i, nullptr);
+	}
 }
