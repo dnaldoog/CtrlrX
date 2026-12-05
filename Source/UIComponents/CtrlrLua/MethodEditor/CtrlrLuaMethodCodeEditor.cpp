@@ -940,28 +940,6 @@ juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree) {
 	return registry;
 }
 
-void registerFunctionEntry(juce::ValueTree registry, const juce::String &symbol, const juce::String &methodName,
-						   const juce::String &filePath, int lineNumber, const juce::String &snippet) {
-	if (!registry.isValid() || symbol.isEmpty())
-		return;
-
-	juce::ValueTree entry = findFunctionEntry(registry, symbol);
-	if (!entry.isValid()) {
-		entry = juce::ValueTree("FUNCTION");
-		registry.appendChild(entry, nullptr);
-	}
-
-	entry.setProperty("name", symbol, nullptr);
-	entry.setProperty("method", methodName, nullptr);
-	entry.setProperty("file", filePath, nullptr);
-	entry.setProperty("line", lineNumber, nullptr);
-	entry.setProperty("snippet", snippet, nullptr);
-	DBG("Registered function entry: " + entry.toXmlString());
-	const int targetLine = static_cast<int>(entry.getProperty("line", 1));
-	const juce::String targetMethodName = entry.getProperty("method").toString();
-	DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
-}
-
 } // namespace
 // A simple popup window to show the Lua suggestions, matching the editor's LookAndFeel
 class LuaSuggestionPopup : public juce::Component, public juce::ListBoxModel {
@@ -1279,6 +1257,34 @@ CtrlrLuaMethodCodeEditor::~CtrlrLuaMethodCodeEditor() {
 	deleteAndZero(codeTokeniser);
 
 	// hiddenSearchTabsToggle will be automatically deleted by Component destructor
+}
+
+void CtrlrLuaMethodCodeEditor::registerFunctionEntry(juce::ValueTree registry, const juce::String &symbol,
+													 const juce::String &methodName, const juce::String &filePath,
+													 int lineNumber, const juce::String &snippet,
+													 CtrlrPanel *ownerPanel, int charPosition) {
+	if (!registry.isValid() || symbol.isEmpty())
+		return;
+
+	juce::ValueTree entry = findFunctionEntry(registry, symbol);
+	if (!entry.isValid()) {
+		entry = juce::ValueTree("FUNCTION");
+		registry.appendChild(entry, nullptr);
+	}
+
+	entry.setProperty("name", symbol, nullptr);
+	entry.setProperty("method", methodName, nullptr);
+	entry.setProperty("file", filePath, nullptr);
+	entry.setProperty("line", lineNumber, nullptr);
+	entry.setProperty("snippet", snippet, nullptr);
+
+	if (ownerPanel != nullptr)
+		ownerPanel->registerGtdSymbol(symbol, charPosition, lineNumber);
+
+	DBG("Registered function entry: " + entry.toXmlString());
+	const int targetLine = static_cast<int>(entry.getProperty("line", 1));
+	const juce::String targetMethodName = entry.getProperty("method").toString();
+	DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
 }
 
 void CtrlrLuaMethodCodeEditor::resized() { editorComponent->setBounds(0, 0, getWidth(), getHeight()); }
@@ -2714,8 +2720,9 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		juce::ValueTree registry = findOrCreateFunctionRegistry(owner.getComponentTree());
 		const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
 		const juce::String currentFilePath = owner.getComponentTree().getProperty(Ids::luaMethodSource).toString();
-
-		registerFunctionEntry(registry, symbol, currentMethodName, currentFilePath, matchedLineIdx + 1, matchedSnippet);
+		CtrlrPanel *panelPtr = &owner.getOwner();
+		const int charPosition = -1; // or character offset if available
+		registerFunctionEntry(registry, symbol, currentMethodName, currentFilePath, matchedLineIdx + 1, matchedSnippet, panelPtr, charPosition);
 					// juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Function Registry",
 					// 							   "Function: \"" + symbol + "\" has been registered.");
 					AW::showMessageBox(AW::Info, "Function Registry",

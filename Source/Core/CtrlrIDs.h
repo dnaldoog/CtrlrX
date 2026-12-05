@@ -787,6 +787,7 @@ DECLARE_ID(luaRegisteredGtdSymbols);
 DECLARE_ID(luaGtdName);
 DECLARE_ID(luaGtdLine);
 DECLARE_ID(luaGtdPosition);
+DECLARE_ID(luaGtdFile);
 DECLARE_ID(properties);
 DECLARE_ID(ctrlrOverrides);
 DECLARE_ID(uiLuaConsoleSnips);

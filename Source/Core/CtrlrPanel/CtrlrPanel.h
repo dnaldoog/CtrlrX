@@ -431,7 +431,7 @@ class CtrlrPanel : public juce::ValueTree::Listener,
 
 		/* recording of registered function getters in ValueTree*/
 		void unregisterGtdSymbol(const juce::String &symbolName);
-		void registerGtdSymbol(const juce::String &symbolName, int position, int line);
+		void registerGtdSymbol (const juce::String &symbolName, int position, int line, const juce::String &sourceFile = juce::String());
 		bool isSymbolRegisteredForGtd(const juce::String &symbolName) const;
 
 		/* Instance information methods */

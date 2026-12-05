@@ -44,6 +44,9 @@ public:
 	void setErrorLine(const int lineNumber);
 	void setFontAndColour(const Font newFont, const Colour newColour);
 	CtrlrLuaMethodEditor &getOwner();
+	void registerFunctionEntry(juce::ValueTree registry, const juce::String &symbol, const juce::String &methodName,
+							   const juce::String &filePath, int lineNumber, const juce::String &snippet,
+							   CtrlrPanel *ownerPanel = nullptr, int charPosition = -1);
 	void findNextMatch(const String &search, bool bMatchCase);
 	void gotoLine(int position, const bool selectLine = false);
 	void replaceAllMatches(const String &search, const String &replace, bool bMatchCase);
@@ -67,6 +70,7 @@ public:
 	bool handleFunctionPopupMenuAction(int menuItemID);
 	juce::String getSymbolAtTargetPosition() const;
 	juce::String getSymbolAtPopupClick(const juce::MouseEvent *mouseClickEvent) const;
+
 	JUCE_LEAK_DETECTOR(CtrlrLuaMethodCodeEditor)
 
 private:
