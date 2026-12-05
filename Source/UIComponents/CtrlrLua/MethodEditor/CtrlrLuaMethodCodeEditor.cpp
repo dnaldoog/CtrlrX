@@ -13,8 +13,6 @@ namespace {
 enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidy = 1003 };
 
 
-namespace {
-
 
 struct LuaTableParts
 {
@@ -24,30 +22,26 @@ struct LuaTableParts
 	bool isTableLiteral = false;
 };
 
-// Detects a single-line table assignment/expression like:
-//   myTable = {john=true,"hi",x=false,}
-// Returns false if it spans multiple lines, has nested braces/parens, or isn't a single {...} block.
-bool parseSimpleSingleLineTable (const juce::String &trimmedLine, LuaTableParts &out)
+bool parseSingleLineTable (const juce::String &trimmedLine, LuaTableParts &out)
 {
 	const int openBrace = trimmedLine.indexOfChar ('{');
 	if (openBrace < 0)
 		return false;
 
-	// Ensure there is only one top-level {...} pair on this line
 	int braceDepth = 0;
 	int parenDepth = 0;
 	bool inSingle = false;
 	bool inDouble = false;
 	int closeBrace = -1;
 
-	for (int i = 0; i < trimmedLine.length(); ++i)
+	for (int i = openBrace; i < trimmedLine.length(); ++i)
 	{
 		const juce::juce_wchar c = trimmedLine[i];
 
 		if (! inSingle && ! inDouble && c == '-' && i + 1 < trimmedLine.length() && trimmedLine[i + 1] == '-')
 		{
 			if (closeBrace < 0)
-				return false; // Comment before closing brace -> keep multi-line/as-is
+				return false; // Comment inside table before closing '}'
 			break;
 		}
 
@@ -64,15 +58,17 @@ bool parseSimpleSingleLineTable (const juce::String &trimmedLine, LuaTableParts 
 		{
 			if (c == '{')
 			{
-				if (++braceDepth > 1)
-					return false; // Nested table -> prefer multi-line
+				++braceDepth;
 			}
 			else if (c == '}')
 			{
 				--braceDepth;
-				if (braceDepth == 0 && closeBrace < 0)
+				if (braceDepth == 0)
+				{
 					closeBrace = i;
-				else if (braceDepth < 0)
+					break;
+				}
+				if (braceDepth < 0)
 					return false;
 			}
 			else if (c == '(')
@@ -94,13 +90,19 @@ bool parseSimpleSingleLineTable (const juce::String &trimmedLine, LuaTableParts 
 		out.prefix += " ";
 
 	out.suffix = trimmedLine.substring (closeBrace + 1).trim();
+	// Ensure nothing unexpected like another '{' follows on the same line
+	if (out.suffix.containsChar ('{'))
+		return false;
+
 	out.isTableLiteral = true;
 
 	const juce::String inner = trimmedLine.substring (openBrace + 1, closeBrace);
 
-	// Split inner items on top-level commas (outside quotes)
+	// Split inner items ONLY on top-level commas (braceDepth == 0 && parenDepth == 0)
 	bool qSingle = false;
 	bool qDouble = false;
+	int innerBrace = 0;
+	int innerParen = 0;
 	int itemStart = 0;
 
 	for (int i = 0; i <= inner.length(); ++i)
@@ -119,9 +121,16 @@ bool parseSimpleSingleLineTable (const juce::String &trimmedLine, LuaTableParts 
 				++i;
 				continue;
 			}
+			else if (! qSingle && ! qDouble)
+			{
+				if (c == '{') ++innerBrace;
+				else if (c == '}') --innerBrace;
+				else if (c == '(') ++innerParen;
+				else if (c == ')') --innerParen;
+			}
 		}
 
-		if (atEnd || (! qSingle && ! qDouble && c == ','))
+		if (atEnd || (! qSingle && ! qDouble && innerBrace == 0 && innerParen == 0 && c == ','))
 		{
 			juce::String piece = inner.substring (itemStart, i).trim();
 			if (piece.isNotEmpty())
@@ -293,7 +302,7 @@ for (int i = 0; i < lines.size(); ++i)
 		const int maxInlineItems = 3;
 
 		LuaTableParts table;
-		if (parseSimpleSingleLineTable (trimmed, table))
+		if (parseSingleLineTable (trimmed, table))
 		{
 			juce::StringArray formattedItems;
 			for (int idx = 0; idx < table.items.size(); ++idx)
@@ -345,9 +354,6 @@ for (int i = 0; i < lines.size(); ++i)
 
 	return formattedLines.joinIntoString ("\n");
 }
-
-} // namespace
-
 
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
 	if (editor == nullptr)
