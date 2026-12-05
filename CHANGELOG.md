@@ -1,5 +1,12 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.94 12/05/2026
+
+- *ADDON*: When a function is registered with right click over definition, we can "Go to Definition" at the call site.
+- *ADDON*: Basic Lua Tidy on right click.
+- https://github.com/dnaldoog/CtrlrX/commit/97f2f995568a35b612494e0da7aaa93120af4d5e
+
+
 ### CtrlrX v8.0.93 12/04/2026
 
 - *FIX*:
