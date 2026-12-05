@@ -54,6 +54,7 @@ class CtrlrLuaMethodEditor  : public CtrlrChildWindowContent,
         CtrlrLuaMethod *setEditedMethod (const Uuid &methodUuid);
         CtrlrLuaMethod *setEditedMethod (const String &methodName);
         CtrlrLuaMethodCodeEditor *getEditorForMethod (CtrlrLuaMethod *method);
+        CtrlrLuaMethodCodeEditor *openAndFocusMethodEditor (const juce::String &methodName);
         void highlightCode (const String &methodName, const int lineNumber);
         void createNewTab(CtrlrLuaMethod* method);
         CtrlrLuaMethodCodeEditor *getCurrentEditor();

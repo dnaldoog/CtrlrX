@@ -53,19 +53,20 @@ public:
 	void reportFoundMatch(CodeDocument &document, const String &methodName, const Range<int> range);
 	const Array<Range<int>> searchForMatchesInDocument(CodeDocument &doc, const String &search);
 	void duplicateCurrentLine();
-	void toggleLineComment();	  
-	void toggleLongLineComment(); 
-
+	void toggleLineComment();
+	void toggleLongLineComment();
 	// Add method to handle shared value changes
 	void valueChanged(Value &value) override;
-
 	// Add method to get the hidden toggle state
 	bool getSearchTabsState() const { return hiddenSearchTabsToggle->getToggleState(); }
 
 	void updateCallTipHighlight();
 
 	void hideCallTip();
-
+	void populateFunctionPopupMenu(juce::PopupMenu &menuToAddTo, const juce::MouseEvent *mouseClickEvent);
+	bool handleFunctionPopupMenuAction(int menuItemID);
+	juce::String getSymbolAtTargetPosition() const;
+	juce::String getSymbolAtPopupClick(const juce::MouseEvent *mouseClickEvent) const;
 	JUCE_LEAK_DETECTOR(CtrlrLuaMethodCodeEditor)
 
 private:
@@ -78,7 +79,8 @@ private:
 	CodeDocument document;
 	ValueTree methodTree;
 	CtrlrLuaMethodEditor &owner;
-
+	juce::CodeDocument::Position popupTargetPosition;
+	bool hasPopupTargetPosition = false;
 	// Add the hidden toggle and shared value reference
 	std::unique_ptr<ToggleButton> hiddenSearchTabsToggle;
 	juce::Value &sharedSearchTabsValue;
@@ -141,6 +143,8 @@ public:
 	CtrlrLuaMethodCodeEditor &getCtrlrLuaMethodCodeEditor() { return (owner); }
 
 	bool keyPressed(const juce::KeyPress &key) override; // Added v5.6.35
+	void addPopupMenuItems(juce::PopupMenu &menuToAddTo, const juce::MouseEvent *mouseClickEvent) override;
+	void performPopupMenuAction(int menuItemID) override;
 
 private:
 	bool bSensitive;
@@ -148,6 +152,7 @@ private:
 	std::unique_ptr<FindPanel> findPanel;
 	CtrlrLuaMethodCodeEditor &owner;
 	std::unique_ptr<GoToPanel> goToPanel;
+
 CtrlrLuaDebugger& getDebugger();
 	// Remove this from here since it should be in the parent class
 	// juce::Value sharedSearchTabsValue;

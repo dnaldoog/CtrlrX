@@ -1514,3 +1514,27 @@ void CtrlrLuaMethodEditor::revealMethodInTree(CtrlrLuaMethod *method) {
 	currentItem->setSelected(true, true);
 	methodTree->scrollToKeepItemVisible(currentItem);
 }
+
+CtrlrLuaMethodCodeEditor *CtrlrLuaMethodEditor::openAndFocusMethodEditor (const juce::String &methodName)
+{
+    if (methodName.isEmpty())
+        return nullptr;
+DBG("CtrlrLuaMethodEditor::openAndFocusMethodEditor: " + methodName);
+    CtrlrLuaMethodManager &methodMgr = getMethodManager();
+    for (int i = 0; i < methodMgr.getNumMethods(); ++i)
+    {
+        CtrlrLuaMethod *m = methodMgr.getMethodByIndex (i);
+        if (m != nullptr && m->getName() == methodName)
+        {
+            if (m->getCodeEditor() == nullptr)
+            {
+                createNewTab (m);
+            }
+
+            setCurrentTab (m);
+            return m->getCodeEditor();
+        }
+    }
+
+    return nullptr;
+}

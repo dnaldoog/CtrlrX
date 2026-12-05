@@ -52,7 +52,7 @@ namespace ProjectInfo
 {
     const char* const  projectName    = "CtrlrX";
     const char* const  companyName    = "CtrlrX";
-    const char* const  versionString  = "8.0.93";
-    const int          versionNumber  = 0x8005d;
+    const char* const  versionString  = "8.0.94";
+    const int          versionNumber  = 0x8005e;
 }
 #endif
