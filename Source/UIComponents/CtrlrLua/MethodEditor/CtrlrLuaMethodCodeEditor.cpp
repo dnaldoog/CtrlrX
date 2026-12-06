@@ -356,8 +356,8 @@ void CtrlrLuaMethodCodeEditor::registerFunctionEntry(juce::ValueTree registry, c
 	entry.setProperty("line", lineNumber, nullptr);
 	entry.setProperty("snippet", snippet, nullptr);
 
-	if (ownerPanel != nullptr)
-		ownerPanel->registerGtdSymbol(symbol, charPosition, lineNumber);
+if (ownerPanel != nullptr)
+		ownerPanel->registerGtdSymbol(symbol, charPosition, lineNumber, filePath);
 
 	DBG("Registered function entry: " + entry.toXmlString());
 	const int targetLine = static_cast<int>(entry.getProperty("line", 1));
