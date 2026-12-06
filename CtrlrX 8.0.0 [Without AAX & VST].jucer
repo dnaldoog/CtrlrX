@@ -961,6 +961,10 @@
                   file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaCodeTokeniser.h"/>
             <FILE id="YPDQdL" name="CtrlrLuaCodeTokeniserFunctions.h" compile="0"
                   resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaCodeTokeniserFunctions.h"/>
+            <FILE id="PeZa4c" name="CtrlrLuaGtdHelpers.cpp" compile="1" resource="0"
+                  file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaGtdHelpers.cpp"/>
+            <FILE id="K4Qcs0" name="CtrlrLuaGtdHelpers.h" compile="0" resource="0"
+                  file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaGtdHelpers.h"/>
             <FILE id="gpXl6W" name="CtrlrLuaMethodAutoCompleteManager.cpp" compile="1"
                   resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaMethodAutoCompleteManager.cpp"/>
             <FILE id="Qy95en" name="CtrlrLuaMethodAutoCompleteManager.h" compile="0"
