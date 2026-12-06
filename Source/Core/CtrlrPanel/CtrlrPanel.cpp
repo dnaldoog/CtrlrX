@@ -2384,8 +2384,8 @@ bool CtrlrPanel::isSymbolRegisteredForGtd(const juce::String &symbolName) const 
 	return false;
 }
 
-void CtrlrPanel::registerGtdSymbol (const juce::String &symbolName, int position, int line, const juce::String &sourceFile = juce::String())
-{
+void CtrlrPanel::registerGtdSymbol(const juce::String &symbolName, int position, int line,
+								   const juce::String &sourceFile) {
 	DBG("CtrlrPanel::registerGtdSymbol: " << symbolName << " pos=" << position << " line=" << line);
     const juce::String trimmedName = symbolName.trim();
     if (trimmedName.isEmpty())
@@ -2415,12 +2415,15 @@ void CtrlrPanel::registerGtdSymbol (const juce::String &symbolName, int position
     entry.setProperty (Ids::luaGtdLine, line, nullptr);
 	if (sourceFile.isNotEmpty())
         entry.setProperty (Ids::luaGtdFile, sourceFile, nullptr);
-}
-    container.addChild (entry, -1, nullptr);
+
+	/*  container.addChild (entry, -1, nullptr);*/
 	const juce::ValueTree gtdTree = panelTree.getChildWithName (Ids::luaRegisteredGtdSymbols);
-if (gtdTree.isValid())
-    if (const auto xml = gtdTree.createXml())
-        DBG (xml->toString());
+	if (gtdTree.isValid()) {
+		// gtdTree.addChild (entry, -1, nullptr);}
+		if (const auto xml = gtdTree.createXml()) {
+			DBG(xml->toString());
+		}
+	}
 }
 
 void CtrlrPanel::unregisterGtdSymbol(const juce::String &symbolName) {
