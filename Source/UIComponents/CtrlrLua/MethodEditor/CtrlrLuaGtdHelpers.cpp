@@ -14,8 +14,144 @@
 
 namespace gtd{
 
+    bool isSymbolChar (juce::juce_wchar c) noexcept
+    {
+        return juce::CharacterFunctions::isLetterOrDigit (c) || c == '_';
+    }
 
+    bool containsWholeSymbolAtLine (const juce::String &lineText,
+                                    const juce::String &symbol,
+                                    int *outColOffset = nullptr)
+    {
+        if (symbol.isEmpty() || lineText.isEmpty())
+            return false;
 
+        int searchFrom = 0;
+        while ((searchFrom = lineText.indexOf (searchFrom, symbol)) >= 0)
+        {
+            const bool startOk = (searchFrom == 0) || ! isSymbolChar (lineText[searchFrom - 1]);
+            const int endIdx = searchFrom + symbol.length();
+            const bool endOk = (endIdx >= lineText.length()) || ! isSymbolChar (lineText[endIdx]);
+
+            if (startOk && endOk)
+            {
+                if (outColOffset != nullptr)
+                    *outColOffset = searchFrom;
+                return true;
+            }
+
+            searchFrom = endIdx;
+        }
+
+        return false;
+    }
+
+    juce::ValueTree findGtdSymbolEntry (const juce::ValueTree &panelTree,
+                                        const juce::String &symbolName)
+    {
+        if (! panelTree.isValid() || symbolName.isEmpty())
+            return {};
+
+        const juce::ValueTree gtdRoot = panelTree.getChildWithName (Ids::luaRegisteredGtdSymbols);
+        if (! gtdRoot.isValid())
+            return {};
+
+        for (int i = 0; i < gtdRoot.getNumChildren(); ++i)
+        {
+            const juce::ValueTree child = gtdRoot.getChild (i);
+            if (child.getProperty (Ids::luaGtdName).toString().trim() == symbolName)
+                return child;
+        }
+
+        return {};
+    }
+
+GtdTargetLocation findGtdTargetLocation (const juce::ValueTree &panelTree,
+                                         const juce::String &symbolName,
+                                         const juce::CodeDocument &fallbackDoc,
+                                         const juce::String &fallbackFile)
+{
+    GtdTargetLocation result;
+    const juce::String trimmedSymbol = symbolName.trim();
+    if (trimmedSymbol.isEmpty())
+        return result;
+
+    const juce::ValueTree entry = findGtdSymbolEntry (panelTree, trimmedSymbol);
+
+    const juce::String storedFile = entry.isValid()
+                                      ? entry.getProperty (Ids::luaGtdFile, fallbackFile).toString().trim()
+                                      : fallbackFile.trim();
+    const int storedPos           = entry.isValid()
+                                      ? static_cast<int> (entry.getProperty (Ids::luaGtdPosition, -1))
+                                      : -1;
+    const int storedLine          = entry.isValid()
+                                      ? static_cast<int> (entry.getProperty (Ids::luaGtdLine, -1))
+                                      : -1;
+
+    // Resolve target CodeDocument here if storedFile maps to a specific method/file;
+    // fall back to fallbackDoc when storedFile is empty or matches the current document.
+    const juce::CodeDocument &targetDoc = fallbackDoc;
+    result.filePath = storedFile;
+
+    const int numLines = targetDoc.getNumLines();
+    const int numChars = targetDoc.getNumCharacters();
+
+    // 1. Check luaGtdPosition first
+    if (storedPos >= 0 && storedPos < numChars)
+    {
+        juce::CodeDocument::Position docPos (targetDoc, 0, storedPos);
+        const int lineIdx = docPos.getLineNumber();
+        if (lineIdx >= 0 && lineIdx < numLines)
+        {
+            const juce::String lineText = targetDoc.getLine (lineIdx);
+            const int colIdx = docPos.getIndexInLine();
+            const int windowStart = juce::jmax (0, colIdx - trimmedSymbol.length());
+            const int windowLen   = juce::jmin (lineText.length() - windowStart,
+                                                trimmedSymbol.length() * 2 + 2);
+
+            if (windowLen > 0 && containsWholeSymbolAtLine (lineText.substring (windowStart, windowStart + windowLen), trimmedSymbol))
+            {
+                result.found = true;
+                result.lineNumber = lineIdx + 1;
+                result.charPosition = storedPos;
+                return result;
+            }
+        }
+    }
+
+    // 2. Check luaGtdLine next (1-based line number)
+    if (storedLine >= 1 && storedLine <= numLines)
+    {
+        const int lineIdx = storedLine - 1;
+        int colInLine = -1;
+        if (containsWholeSymbolAtLine (targetDoc.getLine (lineIdx), trimmedSymbol, &colInLine))
+        {
+            result.found = true;
+            result.lineNumber = storedLine;
+            result.charPosition = (colInLine >= 0)
+                                    ? (juce::CodeDocument::Position (targetDoc, lineIdx, colInLine).getPosition())
+                                    : storedPos;
+            return result;
+        }
+    }
+
+    // 3. Fallback: scan Lua lines in targetDoc
+    for (int i = 0; i < numLines; ++i)
+    {
+        int colInLine = -1;
+        if (containsWholeSymbolAtLine (targetDoc.getLine (i), trimmedSymbol, &colInLine))
+        {
+            result.found = true;
+            result.lineNumber = i + 1;
+            result.charPosition = (colInLine >= 0)
+                                    ? (juce::CodeDocument::Position (targetDoc, i, colInLine).getPosition())
+                                    : -1;
+            return result;
+        }
+    }
+
+    return result;
+}
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
 	if (editor == nullptr)
 		return;

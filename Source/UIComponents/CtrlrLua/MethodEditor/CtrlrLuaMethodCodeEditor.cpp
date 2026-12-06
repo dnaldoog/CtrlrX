@@ -9,7 +9,7 @@
 #include "CtrlrPanel/CtrlrPanel.h"
 #include "Methods/CtrlrLuaMethodManager.h"
 #include "stdafx.h"
-
+enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidyMenuId = 1003 };
 // A simple popup window to show the Lua suggestions, matching the editor's LookAndFeel
 class LuaSuggestionPopup : public juce::Component, public juce::ListBoxModel {
 	public:
@@ -226,7 +226,16 @@ class LuaCallTip : public juce::Component {
 	private:
 		juce::String tipText;
 };
-
+/*************************************************************************************************************
+ *
+ *
+ *
+ * 					CtrlrLuaMethodCodeEditor
+ *
+ *
+ *
+ *
+ **************************************************************************************************************/
 CtrlrLuaMethodCodeEditor::CtrlrLuaMethodCodeEditor(CtrlrLuaMethodEditor &_owner, CtrlrLuaMethod *_method,
 												   juce::Value &sharedSearchTabsValue_)
 	: owner(_owner),
@@ -1745,6 +1754,8 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 {
 
 	DBG("Popup action ID: " + juce::String(menuItemID));
+	Logger::writeToLog("Popup action ID: " + juce::String(menuItemID));
+	_DBG("Popup action ID: " + juce::String(menuItemID));
 	const juce::String symbol = getSymbolAtTargetPosition();
 	const int lineNumber =
 		(hasPopupTargetPosition ? popupTargetPosition.getLineNumber()
@@ -1802,71 +1813,99 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		if (symbol.isEmpty())
 			return true;
 
-		juce::ValueTree entry = gtd::findFunctionEntry(owner.getComponentTree(), symbol);
-		if (! entry.isValid())
-		{
-			AW::showMessageBox (AW::Info,
-			                    "Go to Definition",
-			                    "Function \"" + symbol + "\" is not registered yet.");
-			return true;
-		}
+		const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
+		const gtd::GtdTargetLocation loc =
+			gtd::findGtdTargetLocation(owner.getOwner().getPanelTree(), symbol, document, currentMethodName);
 
-		int targetLine = static_cast<int> (entry.getProperty ("line", 1));
-		const juce::String targetMethodName = entry.getProperty ("method").toString();
+		// 1. Persisted ValueTree lookup (luaRegisteredGtdSymbols)
+		if (loc.found) {
+			const bool isOtherMethod = loc.filePath.isNotEmpty() && loc.filePath != currentMethodName;
 
-		DBG ("Jumping to method: " + targetMethodName + ", line: " + juce::String (targetLine));
-
-		// Case 1: Definition is in the currently open method/editor
-		if (targetMethodName.isEmpty() || (method != nullptr && method->getName() == targetMethodName))
-		{
-			const int foundLine = gtd::findDefinitionLineInDocument(document, symbol, targetLine);
-			if (foundLine > 0) {
-				if (foundLine != targetLine) {
-					targetLine = foundLine;
-					entry.setProperty("line", targetLine, nullptr);
-					entry.setProperty("snippet", document.getLine(targetLine - 1).trim(), nullptr);
+			if (!isOtherMethod) {
+				if (loc.lineNumber > 0) {
+					const int verifiedLine = gtd::findDefinitionLineInDocument(document, symbol, loc.lineNumber);
+					gtd::jumpEditorToLine(editorComponent, document, verifiedLine > 0 ? verifiedLine : loc.lineNumber);
+					return true;
+				}
+				if (loc.charPosition >= 0 && editorComponent != nullptr) {
+					editorComponent->moveCaretTo(juce::CodeDocument::Position(document, loc.charPosition), false);
+					editorComponent->scrollToKeepCaretOnScreen();
+					editorComponent->grabKeyboardFocus();
+					return true;
+				}
+			} else {
+				CtrlrLuaMethodCodeEditor *crossTabEditor = owner.openAndFocusMethodEditor(loc.filePath);
+				if (crossTabEditor == nullptr) {
+					AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + loc.filePath + "\" was not found.");
+					return true;
 				}
 
-				gtd::jumpEditorToLine(editorComponent, document, targetLine);
+				juce::CodeDocument &crossTabDoc = crossTabEditor->getCodeDocument();
+				juce::CodeEditorComponent *crossTabComponent = crossTabEditor->getCodeComponent();
+
+				int candidateLine = loc.lineNumber;
+				if (candidateLine <= 0 && loc.charPosition >= 0 && loc.charPosition < crossTabDoc.getNumCharacters()) {
+					candidateLine = juce::CodeDocument::Position(crossTabDoc, loc.charPosition).getLineNumber() + 1;
+				}
+
+				if (candidateLine > 0) {
+					const int verifiedLine = gtd::findDefinitionLineInDocument(crossTabDoc, symbol, candidateLine);
+					if (verifiedLine > 0) {
+						gtd::jumpEditorToLine(crossTabComponent, crossTabDoc, verifiedLine);
+						return true;
+					}
+				}
+				// If the definition wasn't verified on crossTabDoc, fall through to legacy lookup / cross-method scan
+			}
+		}
+
+		// 2. Fallback: existing FUNCTION registry & cross-method re-registration
+		juce::ValueTree entry = gtd::findFunctionEntry(owner.getComponentTree(), symbol);
+		if (!entry.isValid()) {
+			AW::showMessageBox(AW::Info, "Go to Definition", "Function \"" + symbol + "\" is not registered yet.");
+			return true;
+		}
+
+		int targetLine = static_cast<int>(entry.getProperty("line", 1));
+		const juce::String targetMethodName = entry.getProperty("method").toString();
+
+		DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
+		Logger::writeToLog("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
+
+		const bool sameMethod =
+			targetMethodName.isEmpty() || (method != nullptr && method->getName() == targetMethodName);
+		CtrlrLuaMethodCodeEditor *destEditor = nullptr;
+
+		if (sameMethod) {
+			destEditor = this;
+		} else {
+			DBG("Entering Case 2 for method: " + targetMethodName);
+			Logger::writeToLog("Entering Case 2 for method: " + targetMethodName);
+			destEditor = owner.openAndFocusMethodEditor(targetMethodName);
+			if (destEditor == nullptr) {
+				DBG("openAndFocusMethodEditor returned nullptr for: " + targetMethodName);
+				AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + targetMethodName + "\" was not found.");
 				return true;
 			}
-
-			if (gtd::reregisterAndJumpAcrossMethods(owner, method, entry, symbol, targetLine))
-				return true;
-
-			AW::showMessageBox(AW::Info, "Go to Definition",
-							   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
-			return true;
 		}
 
-		// Case 2: Definition lives in another method/tab
-		DBG ("Entering Case 2 for method: " + targetMethodName);
-		CtrlrLuaMethodCodeEditor *targetCodeEditor = owner.openAndFocusMethodEditor (targetMethodName);
-		if (targetCodeEditor == nullptr)
-		{
-			DBG ("openAndFocusMethodEditor returned nullptr for: " + targetMethodName);
-			AW::showMessageBox (AW::Info,
-			                    "Go to Definition",
-			                    "Method \"" + targetMethodName + "\" was not found.");
-			return true;
-		}
+		juce::CodeDocument &destDoc = destEditor->getCodeDocument();
+		juce::CodeEditorComponent *destComponent = destEditor->getCodeComponent();
+		CtrlrLuaMethod *destMethod = sameMethod ? method : destEditor->getMethod();
 
-		juce::CodeDocument &targetDoc = targetCodeEditor->getCodeDocument();
-		juce::CodeEditorComponent *targetEditor = targetCodeEditor->getCodeComponent();
-
-		const int foundLineInTarget = gtd::findDefinitionLineInDocument(targetDoc, symbol, targetLine);
-		if (foundLineInTarget > 0) {
-			if (foundLineInTarget != targetLine) {
-				targetLine = foundLineInTarget;
+		const int foundLine = gtd::findDefinitionLineInDocument(destDoc, symbol, targetLine);
+		if (foundLine > 0) {
+			if (foundLine != targetLine) {
+				targetLine = foundLine;
 				entry.setProperty("line", targetLine, nullptr);
-				entry.setProperty("snippet", targetDoc.getLine(targetLine - 1).trim(), nullptr);
+				entry.setProperty("snippet", destDoc.getLine(targetLine - 1).trim(), nullptr);
 			}
 
-			gtd::jumpEditorToLine(targetEditor, targetDoc, targetLine);
+			gtd::jumpEditorToLine(destComponent, destDoc, targetLine);
 			return true;
 		}
 
-		if (gtd::reregisterAndJumpAcrossMethods(owner, targetCodeEditor->getMethod(), entry, symbol, targetLine))
+		if (gtd::reregisterAndJumpAcrossMethods(owner, destMethod, entry, symbol, targetLine))
 			return true;
 
 		AW::showMessageBox(AW::Info, "Go to Definition",

@@ -14,16 +14,13 @@ class LuaCallTip;
 class GenericCodeEditorComponent;
 class CtrlrLuaDebugger;
 
-	enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidyMenuId = 1003 };
-	
 class CtrlrLuaMethodCodeEditor : public Component,
 								 public KeyListener,
 								 public CodeDocument::Listener,
 								 public AsyncUpdater,
-								 public Value::Listener // Add this listener
+								 public Value::Listener 
 {
 public:
-	// Fix the constructor declaration - remove duplicate class name and extra brace
 	CtrlrLuaMethodCodeEditor(CtrlrLuaMethodEditor &_owner, CtrlrLuaMethod *_method,
 							 juce::Value &sharedSearchTabsValue_);
 	~CtrlrLuaMethodCodeEditor();
