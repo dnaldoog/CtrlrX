@@ -14,6 +14,8 @@ class LuaCallTip;
 class GenericCodeEditorComponent;
 class CtrlrLuaDebugger;
 
+	enum FunctionPopupMenuIds { registerFunctionMenuId = 1001, goToDefinitionMenuId = 1002, luaTidyMenuId = 1003 };
+	
 class CtrlrLuaMethodCodeEditor : public Component,
 								 public KeyListener,
 								 public CodeDocument::Listener,

@@ -15,39 +15,39 @@
 #include "JuceClasses/LMemoryBlock.h"
 #include "stdafx.h"
 
-namespace {
-const juce::String gtdSymbolDelimiter = "|";
+// namespace {
+// const juce::String gtdSymbolDelimiter = "|";
 
-juce::StringArray getRegisteredGtdSymbolsFromTree(const juce::ValueTree &tree) {
-	juce::StringArray symbols;
-	if (!tree.isValid() || !tree.hasProperty(Ids::luaRegisteredGtdSymbols))
-		return symbols;
+// juce::StringArray getRegisteredGtdSymbolsFromTree(const juce::ValueTree &tree) {
+// 	juce::StringArray symbols;
+// 	if (!tree.isValid() || !tree.hasProperty(Ids::luaRegisteredGtdSymbols))
+// 		return symbols;
 
-	const juce::String raw = tree.getProperty(Ids::luaRegisteredGtdSymbols).toString();
-	if (raw.isNotEmpty())
-		symbols.addTokens(raw, gtdSymbolDelimiter, "\"");
+// 	const juce::String raw = tree.getProperty(Ids::luaRegisteredGtdSymbols).toString();
+// 	if (raw.isNotEmpty())
+// 		symbols.addTokens(raw, gtdSymbolDelimiter, "\"");
 
-	symbols.trim();
-	symbols.removeEmptyStrings(true);
-	symbols.removeDuplicates(false);
-	return symbols;
-}
+// 	symbols.trim();
+// 	symbols.removeEmptyStrings(true);
+// 	symbols.removeDuplicates(false);
+// 	return symbols;
+// }
 
-void writeRegisteredGtdSymbolsToTree(juce::ValueTree &tree, const juce::StringArray &symbols) {
-	if (!tree.isValid())
-		return;
+// void writeRegisteredGtdSymbolsToTree(juce::ValueTree &tree, const juce::StringArray &symbols) {
+// 	if (!tree.isValid())
+// 		return;
 
-	juce::StringArray cleaned(symbols);
-	cleaned.trim();
-	cleaned.removeEmptyStrings(true);
-	cleaned.removeDuplicates(false);
+// 	juce::StringArray cleaned(symbols);
+// 	cleaned.trim();
+// 	cleaned.removeEmptyStrings(true);
+// 	cleaned.removeDuplicates(false);
 
-	if (cleaned.isEmpty())
-		tree.removeProperty(Ids::luaRegisteredGtdSymbols, nullptr);
-	else
-		tree.setProperty(Ids::luaRegisteredGtdSymbols, cleaned.joinIntoString(gtdSymbolDelimiter), nullptr);
-}
-} // namespace
+// 	if (cleaned.isEmpty())
+// 		tree.removeProperty(Ids::luaRegisteredGtdSymbols, nullptr);
+// 	else
+// 		tree.setProperty(Ids::luaRegisteredGtdSymbols, cleaned.joinIntoString(gtdSymbolDelimiter), nullptr);
+// }
+// } // namespace
 
 CtrlrPanel::CtrlrPanel(CtrlrManager &_owner)
 	: owner(_owner),

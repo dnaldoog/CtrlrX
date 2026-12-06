@@ -2,6 +2,7 @@
 #include "CtrlrInlineUtilitiesGUI.h"
 #include "CtrlrLuaDebugger.h"
 #include "CtrlrLuaGtdHelpers.h"
+#include "CtrlrLuaTidy.h"
 #include "CtrlrLuaManager.h"
 #include "CtrlrLuaMethodEditor.h"
 #include "CtrlrManager/CtrlrManager.h"
@@ -1717,13 +1718,13 @@ void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuT
     if (symbol.isNotEmpty())
     {
         // Later: check ValueTree first, and only show Register Function when on/near a definition
-		menuToAddTo.addItem(gtd::registerFunctionMenuId, "Register Function (" + symbol + ")");
-		menuToAddTo.addItem(gtd::goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
+		menuToAddTo.addItem(registerFunctionMenuId, "Register Function (" + symbol + ")");
+		menuToAddTo.addItem(goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
 	}
 	if (document.getNumCharacters() > 0) // or always: menu.addItem (1003, "luaTidy");
 	{
 		menuToAddTo.addSeparator();
-		menuToAddTo.addItem(gtd::luaTidy, "Beautify Code (Lua Tidy)");
+		menuToAddTo.addItem(luaTidyMenuId, "Beautify Code (Lua Tidy)");
 	}
 }
 
@@ -1752,7 +1753,7 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 
 	switch (menuItemID)
     {
-	case gtd::registerFunctionMenuId: {
+	case registerFunctionMenuId: {
 		if (symbol.isEmpty())
 			return true;
 
@@ -1797,7 +1798,7 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 							   "Function: \"" + symbol + "\" has been registered.");								   
 		return true;
 	}
-	case gtd::goToDefinitionMenuId: {
+	case goToDefinitionMenuId: {
 		if (symbol.isEmpty())
 			return true;
 
@@ -1872,9 +1873,9 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 						   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
 		return true;
 	}
-	case gtd::luaTidy: {
+	case luaTidyMenuId: {
 		const juce::String originalText = document.getAllContent();
-		const juce::String formattedText = gtd::beautifyLuaSource(originalText, "\t");
+		const juce::String formattedText = luatidy::beautifyLuaSource(originalText, "\t");
 
 		if (formattedText != originalText)
 		{

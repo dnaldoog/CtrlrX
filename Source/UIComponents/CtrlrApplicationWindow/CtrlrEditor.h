@@ -127,6 +127,7 @@ class CtrlrEditor : public AudioProcessorEditor,
 			// showLuaFileOperationsHelp = 0x7104,
 			// showMenuLuaClassBrowser = 0x7105
 		};
+	
 
 		void activeCtrlrChanged();
 		const WeakReference<CtrlrEditor>::SharedRef &getWeakReference();
