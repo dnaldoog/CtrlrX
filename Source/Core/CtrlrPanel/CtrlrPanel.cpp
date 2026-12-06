@@ -2384,9 +2384,10 @@ bool CtrlrPanel::isSymbolRegisteredForGtd(const juce::String &symbolName) const 
 	return false;
 }
 
-void CtrlrPanel::registerGtdSymbol(const juce::String &symbolName, int position, int line,
-								   const juce::String &sourceFile) {
-	DBG("CtrlrPanel::registerGtdSymbol: " << symbolName << " pos=" << position << " line=" << line);
+void CtrlrPanel::registerGtdSymbol (const juce::String &symbolName, int position, int line,
+                                    const juce::String &sourceFile)
+{
+    DBG ("CtrlrPanel::registerGtdSymbol: " << symbolName << " pos=" << position << " line=" << line);
     const juce::String trimmedName = symbolName.trim();
     if (trimmedName.isEmpty())
         return;
@@ -2405,23 +2406,25 @@ void CtrlrPanel::registerGtdSymbol(const juce::String &symbolName, int position,
         {
             child.setProperty (Ids::luaGtdPosition, position, nullptr);
             child.setProperty (Ids::luaGtdLine, line, nullptr);
+            if (sourceFile.isNotEmpty())
+                child.setProperty (Ids::luaGtdFile, sourceFile, nullptr);
             return;
         }
     }
 
-    juce::ValueTree entry (Ids::luaRegisteredGtdSymbols);
+    juce::ValueTree entry ("luaGtdSymbol");
     entry.setProperty (Ids::luaGtdName, trimmedName, nullptr);
     entry.setProperty (Ids::luaGtdPosition, position, nullptr);
     entry.setProperty (Ids::luaGtdLine, line, nullptr);
-	if (sourceFile.isNotEmpty())
+    if (sourceFile.isNotEmpty())
         entry.setProperty (Ids::luaGtdFile, sourceFile, nullptr);
 
-	const juce::ValueTree gtdTree = panelTree.getChildWithName (Ids::luaRegisteredGtdSymbols);
-	if (gtdTree.isValid()) {
-		if (const auto xml = gtdTree.createXml()) {
-			DBG(xml->toString());
-		}
-	}
+    container.addChild (entry, -1, nullptr);
+
+    if (const auto xml = container.createXml())
+    {
+        DBG (xml->toString());
+    }
 }
 
 void CtrlrPanel::unregisterGtdSymbol(const juce::String &symbolName) {
