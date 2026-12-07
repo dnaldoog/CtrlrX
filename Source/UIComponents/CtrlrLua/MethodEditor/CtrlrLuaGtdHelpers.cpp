@@ -157,14 +157,19 @@ void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc
 	if (editor == nullptr)
 		return;
 
-	const int numLines = juce::jmax(1, doc.getNumLines());
+	const int numLines = doc.getNumLines();
+	if (numLines <= 0)
+		return;
+
 	const int targetLineIdx = juce::jlimit(0, numLines - 1, oneBasedLine - 1);
 
 	const juce::CodeDocument::Position lineStart(doc, targetLineIdx, 0);
 	editor->moveCaretTo(lineStart, false);
 	editor->scrollToLine(targetLineIdx);
 	editor->scrollToKeepCaretOnScreen();
-	editor->grabKeyboardFocus();
+
+	if (editor->isShowing())
+		editor->grabKeyboardFocus();
 }
 
 // Returns function name if `line` defines a function, or empty String if not.
@@ -271,6 +276,53 @@ int findDefinitionLineInDocument (const juce::CodeDocument &doc,
     return -1;
 }
 
+namespace {
+struct MethodMatch {
+		int line = -1;
+		juce::String snippet;
+};
+
+MethodMatch findSymbolInMethod(CtrlrLuaMethod &method, const juce::String &symbol) {
+	MethodMatch match;
+
+	if (CtrlrLuaMethodCodeEditor *openEditor = method.getCodeEditor()) {
+		const juce::CodeDocument &doc = openEditor->getCodeDocument();
+		match.line = findDefinitionLineInDocument(doc, symbol, 1);
+
+		if (match.line > 0 && match.line <= doc.getNumLines())
+			match.snippet = doc.getLine(match.line - 1).trim();
+
+		return match;
+	}
+
+	// Replace getCode() with your CtrlrLuaMethod text accessor if named differently
+	const juce::String rawCode = method.getCode();
+	match.line = findDefinitionLineInText(rawCode, symbol);
+
+	if (match.line > 0) {
+		juce::StringArray lines;
+		lines.addLines(rawCode);
+
+		if (match.line <= lines.size())
+			match.snippet = lines[match.line - 1].trim();
+	}
+
+	return match;
+}
+
+void updateRegistryEntry(juce::ValueTree &entry, const juce::String &methodName, int lineNumber,
+						 const juce::String &snippet) {
+	if (!entry.isValid())
+		return;
+
+	entry.setProperty("method", methodName, nullptr);
+	entry.setProperty("line", lineNumber, nullptr);
+
+	if (snippet.isNotEmpty())
+		entry.setProperty("snippet", snippet, nullptr);
+}
+} // namespace
+
 bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaMethod *currentMethod,
 									juce::ValueTree entry, const juce::String &symbol, int &targetLine) {
 	CtrlrLuaMethodManager &methodMgr = owner.getMethodManager();
@@ -280,37 +332,16 @@ bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaM
 		if (candidate == nullptr || candidate == currentMethod)
 			continue;
 
-		int foundLine = -1;
-		juce::String matchedSnippet;
+		const MethodMatch match = findSymbolInMethod(*candidate, symbol);
+		if (match.line <= 0)
+			continue;
 
-		if (CtrlrLuaMethodCodeEditor *openEd = candidate->getCodeEditor()) {
-			const juce::CodeDocument &doc = openEd->getCodeDocument();
-			foundLine = findDefinitionLineInDocument(doc, symbol, 1);
-			if (foundLine > 0)
-				matchedSnippet = doc.getLine(foundLine - 1).trim();
-		} else {
-			// Replace getCode() with your CtrlrLuaMethod text accessor if named differently
-			const juce::String rawCode = candidate->getCode();
-			foundLine = findDefinitionLineInText(rawCode, symbol);
-			if (foundLine > 0) {
-				juce::StringArray lines;
-				lines.addLines(rawCode);
-				matchedSnippet = lines[foundLine - 1].trim();
-			}
-		}
+		targetLine = match.line;
+		updateRegistryEntry(entry, candidate->getName(), targetLine, match.snippet);
 
-		if (foundLine > 0) {
-			targetLine = foundLine;
-			entry.setProperty("method", candidate->getName(), nullptr);
-			entry.setProperty("line", targetLine, nullptr);
-			if (matchedSnippet.isNotEmpty())
-				entry.setProperty("snippet", matchedSnippet, nullptr);
-
-			CtrlrLuaMethodCodeEditor *targetCodeEditor = owner.openAndFocusMethodEditor(candidate->getName());
-			if (targetCodeEditor != nullptr) {
-				jumpEditorToLine(targetCodeEditor->getCodeComponent(), targetCodeEditor->getCodeDocument(), targetLine);
-				return true;
-			}
+		if (CtrlrLuaMethodCodeEditor *targetCodeEditor = owner.openAndFocusMethodEditor(candidate->getName())) {
+			jumpEditorToLine(targetCodeEditor->getCodeComponent(), targetCodeEditor->getCodeDocument(), targetLine);
+			return true;
 		}
 	}
 

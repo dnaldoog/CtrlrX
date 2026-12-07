@@ -27,8 +27,14 @@ CtrlrPanelRegisteredFunctions::CtrlrPanelRegisteredFunctions(CtrlrPanelEditor& _
     refreshButton.addListener(this);
     addAndMakeVisible(refreshButton);
 
-addAndMakeVisible(clearAllButton);
-clearAllButton.onClick = [this] { clearAllEntries(); };
+addAndMakeVisible(saveButton);
+addAndMakeVisible(loadButton);
+addAndMakeVisible(clearButton);
+
+saveButton.onClick  = [this] { saveRegistryToXml(); };
+loadButton.onClick  = [this] { loadRegistryFromXml(); };
+clearButton.onClick = [this] { clearAllEntries(); };
+
 
     addAndMakeVisible(table);
     table.setModel(this);
@@ -45,6 +51,30 @@ clearAllButton.onClick = [this] { clearAllEntries(); };
     header.addColumn("Snippet", ColSnippet, 320, 140, 800);
 
     refresh();
+
+}
+
+CtrlrPanelRegisteredFunctions::~CtrlrPanelRegisteredFunctions()
+{
+    searchField.removeListener(this);
+    refreshButton.removeListener(this);
+
+    if (listenedRegistry.isValid())
+        listenedRegistry.removeListener(this);
+}
+
+void CtrlrPanelRegisteredFunctions::updateRegistryListener(const juce::ValueTree& newRegistry)
+{
+    if (listenedRegistry == newRegistry)
+        return;
+
+    if (listenedRegistry.isValid())
+        listenedRegistry.removeListener(this);
+
+    listenedRegistry = newRegistry;
+
+    if (listenedRegistry.isValid())
+        listenedRegistry.addListener(this);
 }
 
 void CtrlrPanelRegisteredFunctions::refresh()
@@ -56,6 +86,7 @@ void CtrlrPanelRegisteredFunctions::refresh()
 
     if (registry.isValid())
     {
+        updateRegistryListener(registry);
 if (const auto xml = registry.createXml())
         DBG("[refresh() registry XML]\n" + xml->toString());
 DBG("Registry parent type: " + registry.getParent().getType().toString());
@@ -80,7 +111,7 @@ DBG("Registry parent type: " + registry.getParent().getType().toString());
 
     applyFuzzyFilter();
     table.updateContent();
-    table.repaint();
+    table.updateContent();
 }
 
 void CtrlrPanelRegisteredFunctions::applyFuzzyFilter()
@@ -142,8 +173,11 @@ int CtrlrPanelRegisteredFunctions::getNumRows()
 
 void CtrlrPanelRegisteredFunctions::visibilityChanged()
 {
-    if (isVisible())
+    if (isShowing())
+    {
         refresh();
+        repaint();
+    }
 }
 
 void CtrlrPanelRegisteredFunctions::paintRowBackground(Graphics& g, int rowNumber, int width, int height, bool rowIsSelected)
@@ -181,6 +215,27 @@ void CtrlrPanelRegisteredFunctions::paintCell(Graphics& g, int rowNumber, int co
     }
 
     g.drawText(text, 6, 0, width - 12, height, align, true);
+}
+void CtrlrPanelRegisteredFunctions::valueTreeChildAdded(juce::ValueTree& parentTree, juce::ValueTree& childWhichHasBeenAdded)
+{
+    DBG("valueTreeChildAdded: parent=" + parentTree.getType().toString()
+        + " child=" + childWhichHasBeenAdded.getType().toString()
+        + " match=" + juce::String(parentTree == listenedRegistry ? 1 : 0));
+
+    if (parentTree == listenedRegistry)
+        refresh();
+}
+
+void CtrlrPanelRegisteredFunctions::valueTreeChildRemoved(juce::ValueTree& parentTree, juce::ValueTree&, int)
+{
+    if (parentTree == listenedRegistry)
+        refresh();
+}
+
+void CtrlrPanelRegisteredFunctions::valueTreePropertyChanged(juce::ValueTree& treeWhosePropertyHasChanged, const juce::Identifier&)
+{
+    if (treeWhosePropertyHasChanged.getParent() == listenedRegistry)
+        refresh();
 }
 
 Component* CtrlrPanelRegisteredFunctions::refreshComponentForCell(int rowNumber, int columnId, bool isRowSelected, Component* existingComponentToUpdate)
@@ -257,6 +312,7 @@ void CtrlrPanelRegisteredFunctions::jumpToEntry(const RegisteredFunctionEntry& e
         AW::showMessageBox(AW::Info, "Go to Definition", "No target method recorded for \"" + entry.name + "\".");
         return;
     }
+    
 CtrlrLuaMethodEditor* methodEditor = nullptr;
 
 if (CtrlrPanelWindowManager* windowManager = &owner.getOwner().getWindowManager())
@@ -342,27 +398,112 @@ void CtrlrPanelRegisteredFunctions::clearAllEntries()
     if (!registry.isValid() || registry.getNumChildren() == 0)
         return;
 
-    const int choice = juce::AlertWindow::showOkCancelBox(
+    const int count = registry.getNumChildren();
+    const juce::String message = "Remove all " + juce::String(count)
+                               + (count == 1 ? " registered function" : " registered functions")
+                               + " from this panel?";
+
+    juce::Component::SafePointer<CtrlrPanelRegisteredFunctions> safeThis(this);
+
+    auto options = juce::MessageBoxOptions::makeOptionsOkCancel(
         juce::MessageBoxIconType::WarningIcon,
         "Clear Registered Functions",
-        "Remove all " + juce::String(registry.getNumChildren()) + " registered functions from this panel?",
+        message,
         "Clear All",
-        "Cancel");
+        "Cancel",
+        this);
 
-    if (choice != 1)
-        return;
+    juce::AlertWindow::showAsync(options, [safeThis, registry](int result) mutable
+    {
+        if (result == 0 || safeThis == nullptr)
+            return;
 
-    registry.removeAllChildren(nullptr);
-    refresh();
+        if (registry.isValid())
+            registry.removeAllChildren(nullptr);
+
+        safeThis->refresh();
+    });
 }
 void CtrlrPanelRegisteredFunctions::resized()
 {
-    auto bounds = getLocalBounds().reduced(2);
+    DBG("CtrlrPanelRegisteredFunctions::resized -> bounds: " + getLocalBounds().toString());
+    const int margin = 8;
+    const int buttonWidth = 72;
+    const int buttonHeight = 32;
+    const int barTop = getHeight() - 48 + margin;
 
-    auto topBar = bounds.removeFromTop(26);
-    refreshButton.setBounds(topBar.removeFromRight(80).reduced(2, 1));
-    searchField.setBounds(topBar.reduced(2, 1));
+    table.setBounds(0, 0, getWidth(), getHeight() - 48);
 
-    bounds.removeFromTop(2);
-    table.setBounds(bounds);
+    saveButton.setBounds(margin, barTop, buttonWidth, buttonHeight);
+    loadButton.setBounds(2 * margin + buttonWidth, barTop, buttonWidth, buttonHeight);
+    clearButton.setBounds(getWidth() - buttonWidth - margin, barTop, buttonWidth, buttonHeight);
+}
+
+void CtrlrPanelRegisteredFunctions::saveRegistryToXml() {
+	juce::ValueTree registry = gtd::findOrCreateFunctionRegistry(owner.getOwner().getPanelTree());
+	if (!registry.isValid())
+		return;
+
+	auto chooser = std::make_shared<juce::FileChooser>(
+		"Save Registered Functions",
+		juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("registered_functions.xml"),
+		"*.xml");
+
+	chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+						 [registry, chooser](const juce::FileChooser &fc) {
+							 const juce::File target = fc.getResult();
+							 if (target == juce::File{})
+								 return;
+
+							 if (const auto xml = registry.createXml())
+								 xml->writeTo(target.withFileExtension(".xml"));
+						 });
+}
+
+void CtrlrPanelRegisteredFunctions::loadRegistryFromXml() {
+	juce::ValueTree registry = gtd::findOrCreateFunctionRegistry(owner.getOwner().getPanelTree());
+	if (!registry.isValid())
+		return;
+
+	auto chooser = std::make_shared<juce::FileChooser>(
+		"Load Registered Functions", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory), "*.xml");
+
+	chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+						 [this, registry, chooser](const juce::FileChooser &fc) mutable {
+							 const juce::File source = fc.getResult();
+							 if (!source.existsAsFile())
+								 return;
+
+							 const std::unique_ptr<juce::XmlElement> parsedXml = juce::XmlDocument::parse(source);
+							 if (parsedXml == nullptr)
+								 return;
+
+							 const juce::ValueTree importedTree = juce::ValueTree::fromXml(*parsedXml);
+							 if (!importedTree.isValid())
+								 return;
+
+							 for (int i = 0; i < importedTree.getNumChildren(); ++i) {
+								 const juce::ValueTree importedChild = importedTree.getChild(i);
+								 if (!importedChild.hasType("regfunc") && !importedChild.hasType("FUNCTION"))
+									 continue;
+
+								 const juce::String symbol = importedChild.getProperty("name").toString();
+								 if (symbol.isEmpty())
+									 continue;
+
+								 juce::ValueTree entry = gtd::findFunctionEntry(registry, symbol);
+								 if (!entry.isValid()) {
+									 entry = juce::ValueTree("regfunc");
+									 registry.appendChild(entry, nullptr);
+								 }
+
+								 entry.setProperty("name", symbol, nullptr);
+								 entry.setProperty("method", importedChild.getProperty("method"), nullptr);
+								 entry.setProperty("file", importedChild.getProperty("file"), nullptr);
+								 entry.setProperty("line", importedChild.getProperty("line", 1), nullptr);
+								 entry.setProperty("snippet", importedChild.getProperty("snippet"), nullptr);
+							 }
+
+							 refresh();
+						 });
 }
