@@ -26,9 +26,9 @@ struct GtdTargetLocation {
 		juce::String filePath; // resolved file/method identifier if known
 };
 
-GtdTargetLocation findGtdTargetLocation(const juce::ValueTree &panelTree, const juce::String &symbolName,
-										const juce::CodeDocument &fallbackDoc,
-										const juce::String &fallbackFile = juce::String());
+// GtdTargetLocation findGtdTargetLocation(const juce::ValueTree &panelTree, const juce::String &symbolName,
+// 										const juce::CodeDocument &fallbackDoc,
+// 										const juce::String &fallbackFile = juce::String());
 int findDefinitionLineInText(const juce::String &codeText, const juce::String &symbol);
 int findDefinitionLineInDocument(const juce::CodeDocument &doc, const juce::String &symbol, int preferredOneBasedLine);
 juce::String matchFunctionDefinitionOnLine(const juce::String &line, const juce::String &symbol);

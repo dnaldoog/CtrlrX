@@ -346,7 +346,7 @@ void CtrlrLuaMethodCodeEditor::registerFunctionEntry(juce::ValueTree registry, c
 
 	juce::ValueTree entry = gtd::findFunctionEntry(registry, symbol);
 	if (!entry.isValid()) {
-		entry = juce::ValueTree("FUNCTION");
+		entry = juce::ValueTree("regfunc");
 		registry.appendChild(entry, nullptr);
 	}
 
@@ -356,8 +356,8 @@ void CtrlrLuaMethodCodeEditor::registerFunctionEntry(juce::ValueTree registry, c
 	entry.setProperty("line", lineNumber, nullptr);
 	entry.setProperty("snippet", snippet, nullptr);
 
-if (ownerPanel != nullptr)
-		ownerPanel->registerGtdSymbol(symbol, charPosition, lineNumber, filePath);
+// if (ownerPanel != nullptr)
+// 		ownerPanel->registerGtdSymbol(symbol, charPosition, lineNumber, filePath);
 
 	DBG("Registered function entry: " + entry.toXmlString());
 	const int targetLine = static_cast<int>(entry.getProperty("line", 1));
@@ -1813,51 +1813,51 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		if (symbol.isEmpty())
 			return true;
 
-		const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
-		const gtd::GtdTargetLocation loc =
-			gtd::findGtdTargetLocation(owner.getOwner().getPanelTree(), symbol, document, currentMethodName);
+		// const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
+		// const gtd::GtdTargetLocation loc =
+		// 	gtd::findGtdTargetLocation(owner.getOwner().getPanelTree(), symbol, document, currentMethodName);
 
-		// 1. Persisted ValueTree lookup (luaRegisteredGtdSymbols)
-		if (loc.found) {
-			const bool isOtherMethod = loc.filePath.isNotEmpty() && loc.filePath != currentMethodName;
+		// // 1. Persisted ValueTree lookup (luaRegisteredGtdSymbols)
+		// if (loc.found) {
+		// 	const bool isOtherMethod = loc.filePath.isNotEmpty() && loc.filePath != currentMethodName;
 
-			if (!isOtherMethod) {
-				if (loc.lineNumber > 0) {
-					const int verifiedLine = gtd::findDefinitionLineInDocument(document, symbol, loc.lineNumber);
-					gtd::jumpEditorToLine(editorComponent, document, verifiedLine > 0 ? verifiedLine : loc.lineNumber);
-					return true;
-				}
-				if (loc.charPosition >= 0 && editorComponent != nullptr) {
-					editorComponent->moveCaretTo(juce::CodeDocument::Position(document, loc.charPosition), false);
-					editorComponent->scrollToKeepCaretOnScreen();
-					editorComponent->grabKeyboardFocus();
-					return true;
-				}
-			} else {
-				CtrlrLuaMethodCodeEditor *crossTabEditor = owner.openAndFocusMethodEditor(loc.filePath);
-				if (crossTabEditor == nullptr) {
-					AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + loc.filePath + "\" was not found.");
-					return true;
-				}
+		// 	if (!isOtherMethod) {
+		// 		if (loc.lineNumber > 0) {
+		// 			const int verifiedLine = gtd::findDefinitionLineInDocument(document, symbol, loc.lineNumber);
+		// 			gtd::jumpEditorToLine(editorComponent, document, verifiedLine > 0 ? verifiedLine : loc.lineNumber);
+		// 			return true;
+		// 		}
+		// 		if (loc.charPosition >= 0 && editorComponent != nullptr) {
+		// 			editorComponent->moveCaretTo(juce::CodeDocument::Position(document, loc.charPosition), false);
+		// 			editorComponent->scrollToKeepCaretOnScreen();
+		// 			editorComponent->grabKeyboardFocus();
+		// 			return true;
+		// 		}
+		// 	} else {
+		// 		CtrlrLuaMethodCodeEditor *crossTabEditor = owner.openAndFocusMethodEditor(loc.filePath);
+		// 		if (crossTabEditor == nullptr) {
+		// 			AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + loc.filePath + "\" was not found.");
+		// 			return true;
+		// 		}
 
-				juce::CodeDocument &crossTabDoc = crossTabEditor->getCodeDocument();
-				juce::CodeEditorComponent *crossTabComponent = crossTabEditor->getCodeComponent();
+		// 		juce::CodeDocument &crossTabDoc = crossTabEditor->getCodeDocument();
+		// 		juce::CodeEditorComponent *crossTabComponent = crossTabEditor->getCodeComponent();
 
-				int candidateLine = loc.lineNumber;
-				if (candidateLine <= 0 && loc.charPosition >= 0 && loc.charPosition < crossTabDoc.getNumCharacters()) {
-					candidateLine = juce::CodeDocument::Position(crossTabDoc, loc.charPosition).getLineNumber() + 1;
-				}
+		// 		int candidateLine = loc.lineNumber;
+		// 		if (candidateLine <= 0 && loc.charPosition >= 0 && loc.charPosition < crossTabDoc.getNumCharacters()) {
+		// 			candidateLine = juce::CodeDocument::Position(crossTabDoc, loc.charPosition).getLineNumber() + 1;
+		// 		}
 
-				if (candidateLine > 0) {
-					const int verifiedLine = gtd::findDefinitionLineInDocument(crossTabDoc, symbol, candidateLine);
-					if (verifiedLine > 0) {
-						gtd::jumpEditorToLine(crossTabComponent, crossTabDoc, verifiedLine);
-						return true;
-					}
-				}
-				// If the definition wasn't verified on crossTabDoc, fall through to legacy lookup / cross-method scan
-			}
-		}
+		// 		if (candidateLine > 0) {
+		// 			const int verifiedLine = gtd::findDefinitionLineInDocument(crossTabDoc, symbol, candidateLine);
+		// 			if (verifiedLine > 0) {
+		// 				gtd::jumpEditorToLine(crossTabComponent, crossTabDoc, verifiedLine);
+		// 				return true;
+		// 			}
+		// 		}
+		// 		// If the definition wasn't verified on crossTabDoc, fall through to legacy lookup / cross-method scan
+		// 	}
+		// }
 
 		// 2. Fallback: existing FUNCTION registry & cross-method re-registration
 		juce::ValueTree entry = gtd::findFunctionEntry(owner.getComponentTree(), symbol);

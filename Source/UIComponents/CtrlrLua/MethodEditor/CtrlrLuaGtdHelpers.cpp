@@ -65,7 +65,7 @@ namespace gtd{
 
         return {};
     }
-
+/*
 GtdTargetLocation findGtdTargetLocation (const juce::ValueTree &panelTree,
                                          const juce::String &symbolName,
                                          const juce::CodeDocument &fallbackDoc,
@@ -152,6 +152,7 @@ GtdTargetLocation findGtdTargetLocation (const juce::ValueTree &panelTree,
 
     return result;
 }
+*/
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine) {
 	if (editor == nullptr)
 		return;
@@ -304,16 +305,16 @@ bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaM
 }
 
 juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol) {
-	juce::ValueTree registry = registryOrParent.hasType("LUA_FUNCTION_REGISTRY")
+	juce::ValueTree registry = registryOrParent.hasType("lua_function_registry")
 								   ? registryOrParent
-								   : registryOrParent.getChildWithName("LUA_FUNCTION_REGISTRY");
+								   : registryOrParent.getChildWithName("lua_function_registry");
 
 	if (!registry.isValid())
 		return {};
 
 	for (int i = 0; i < registry.getNumChildren(); ++i) {
 		const juce::ValueTree child = registry.getChild(i);
-		if (child.hasType("FUNCTION") && child.getProperty("name").toString() == symbol) {
+		if (child.hasType("regfunc") && child.getProperty("name").toString() == symbol) {
 			DBG("Found function entry for symbol: " + symbol + " at index: " + juce::String(i));
 			return child;
 		}
@@ -368,9 +369,9 @@ juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree) {
 	if (!parentTree.isValid())
 		return {};
 
-	juce::ValueTree registry = parentTree.getChildWithName("LUA_FUNCTION_REGISTRY");
+	juce::ValueTree registry = parentTree.getChildWithName("lua_function_registry");
 	if (!registry.isValid()) {
-		registry = juce::ValueTree("LUA_FUNCTION_REGISTRY");
+		registry = juce::ValueTree("lua_function_registry");
 		parentTree.appendChild(registry, nullptr);
 	}
 	DBG("Function registry found or created: " + registry.toXmlString());

@@ -4106,9 +4106,9 @@ CtrlrLuaApiLookup::CtrlrLuaApiLookup() {
 		ApiClass cls;
 		cls.name = "MemoryBlock";
 		cls.constructor.push_back({"MemoryBlock", "constructor", "()", 0});
-		cls.constructor.push_back({"MemoryBlock", "constructor", "(size, true=fillwith 0)", 2});
-		cls.constructor.push_back({"MemoryBlock", "constructor", "(otherMemoryBlock)", 1});
-		cls.constructor.push_back({"MemoryBlock", "constructor", "(stringData)", 1});
+		cls.constructor.push_back({"MemoryBlock", "constructor", "(size, true=fillwith 0)", 1});
+		cls.constructor.push_back({"MemoryBlock", "constructor", "(otherMemoryBlock)", 2});
+		cls.constructor.push_back({"MemoryBlock", "constructor", "(stringData)", 3});
 		cls.methods.push_back({"compressGzip", "instance", "()", 1});
 		cls.methods.push_back({"compressZlib", "instance", "()", 1});
 		cls.methods.push_back({"createFromTable", "instance", "(table)", 1});

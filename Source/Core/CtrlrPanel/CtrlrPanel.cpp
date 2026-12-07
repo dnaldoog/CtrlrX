@@ -2370,7 +2370,8 @@ Result CtrlrPanel::restoreState(const ValueTree &savedState) {
 	}
 	return Result::ok();
 }
-// Example on CtrlrPanel (using your CtrlrIds.h identifiers)
+
+/*
 bool CtrlrPanel::isSymbolRegisteredForGtd(const juce::String &symbolName) const {
 	const juce::ValueTree container = panelTree.getChildWithName(Ids::luaRegisteredGtdSymbols);
 	if (!container.isValid())
@@ -2437,3 +2438,4 @@ void CtrlrPanel::unregisterGtdSymbol(const juce::String &symbolName) {
 			container.removeChild(i, nullptr);
 	}
 }
+	*/

@@ -430,10 +430,10 @@ class CtrlrPanel : public juce::ValueTree::Listener,
 		static void wrapForLua(lua_State *L);
 
 		/* recording of registered function getters in ValueTree*/
-		void unregisterGtdSymbol(const juce::String &symbolName);
-		void registerGtdSymbol (const juce::String &symbolName, int position, int line,
-                        const juce::String &sourceFile = juce::String());	
-		bool isSymbolRegisteredForGtd(const juce::String &symbolName) const;
+		// void unregisterGtdSymbol(const juce::String &symbolName);
+		// void registerGtdSymbol (const juce::String &symbolName, int position, int line,
+                        // const juce::String &sourceFile = juce::String());	
+		// bool isSymbolRegisteredForGtd(const juce::String &symbolName) const;
 
 		/* Instance information methods */
 		const String getPanelInstanceID();
