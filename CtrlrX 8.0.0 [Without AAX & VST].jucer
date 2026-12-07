@@ -1122,6 +1122,10 @@
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelProperties.cpp"/>
           <FILE id="ocBdgp" name="CtrlrPanelProperties.h" compile="0" resource="0"
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelProperties.h"/>
+          <FILE id="Q6HSUP" name="CtrlrPanelRegisteredFunctions.cpp" compile="1"
+                resource="0" file="Source/UIComponents/CtrlrPanel/CtrlrPanelRegisteredFunctions.cpp"/>
+          <FILE id="h4Sxy6" name="CtrlrPanelRegisteredFunctions.h" compile="0"
+                resource="0" file="Source/UIComponents/CtrlrPanel/CtrlrPanelRegisteredFunctions.h"/>
           <FILE id="nb0t6Z" name="CtrlrPanelResourceEditor.cpp" compile="1" resource="0"
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelResourceEditor.cpp"/>
           <FILE id="URoGgX" name="CtrlrPanelResourceEditor.h" compile="0" resource="0"

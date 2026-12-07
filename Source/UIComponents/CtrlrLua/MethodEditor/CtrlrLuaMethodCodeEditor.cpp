@@ -1753,9 +1753,9 @@ juce::String CtrlrLuaMethodCodeEditor::getSymbolAtTargetPosition() const
 bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 {
 
-	DBG("Popup action ID: " + juce::String(menuItemID));
-	Logger::writeToLog("Popup action ID: " + juce::String(menuItemID));
-	_DBG("Popup action ID: " + juce::String(menuItemID));
+	// DBG("Popup action ID: " + juce::String(menuItemID));
+	// Logger::writeToLog("Popup action ID: " + juce::String(menuItemID));
+	// _DBG("Popup action ID: " + juce::String(menuItemID));
 	const juce::String symbol = getSymbolAtTargetPosition();
 	const int lineNumber =
 		(hasPopupTargetPosition ? popupTargetPosition.getLineNumber()
@@ -1797,7 +1797,7 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 			return true;
 		}
 
-		juce::ValueTree registry = gtd::findOrCreateFunctionRegistry(owner.getComponentTree());
+		juce::ValueTree registry = gtd::findOrCreateFunctionRegistry(owner.getOwner().getPanelTree());
 		const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
 		const juce::String currentFilePath = owner.getComponentTree().getProperty(Ids::luaMethodSource).toString();
 		CtrlrPanel *panelPtr = &owner.getOwner();
@@ -1869,8 +1869,8 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		int targetLine = static_cast<int>(entry.getProperty("line", 1));
 		const juce::String targetMethodName = entry.getProperty("method").toString();
 
-		DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
-		Logger::writeToLog("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
+		// DBG("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
+		// Logger::writeToLog("Jumping to method: " + targetMethodName + ", line: " + juce::String(targetLine));
 
 		const bool sameMethod =
 			targetMethodName.isEmpty() || (method != nullptr && method->getName() == targetMethodName);
@@ -1879,11 +1879,11 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 		if (sameMethod) {
 			destEditor = this;
 		} else {
-			DBG("Entering Case 2 for method: " + targetMethodName);
-			Logger::writeToLog("Entering Case 2 for method: " + targetMethodName);
+			// DBG("Entering Case 2 for method: " + targetMethodName);
+			// Logger::writeToLog("Entering Case 2 for method: " + targetMethodName);
 			destEditor = owner.openAndFocusMethodEditor(targetMethodName);
 			if (destEditor == nullptr) {
-				DBG("openAndFocusMethodEditor returned nullptr for: " + targetMethodName);
+				// DBG("openAndFocusMethodEditor returned nullptr for: " + targetMethodName);
 				AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + targetMethodName + "\" was not found.");
 				return true;
 			}

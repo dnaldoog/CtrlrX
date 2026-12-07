@@ -231,6 +231,19 @@ int findDefinitionLineInText(const juce::String &codeText, const juce::String &s
 	return -1;
 }
 
+static juce::ValueTree findChildRecursive(const juce::ValueTree &parent, const juce::Identifier &type) {
+	for (int i = 0; i < parent.getNumChildren(); ++i) {
+		const juce::ValueTree child = parent.getChild(i);
+		if (child.hasType(type))
+			return child;
+
+		const juce::ValueTree found = findChildRecursive(child, type);
+		if (found.isValid())
+			return found;
+	}
+	return {};
+}
+
 int findDefinitionLineInDocument (const juce::CodeDocument &doc,
                                   const juce::String &symbol,
                                   int preferredOneBasedLine)
@@ -365,17 +378,63 @@ void syncEntryLineIfFound (juce::ValueTree entry,
     }
 }
 
-juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree) {
-	if (!parentTree.isValid())
+juce::ValueTree findOrCreateFunctionRegistry(const juce::ValueTree &panelTree) {
+	if (!panelTree.isValid())
 		return {};
 
-	juce::ValueTree registry = parentTree.getChildWithName("lua_function_registry");
-	if (!registry.isValid()) {
-		registry = juce::ValueTree("lua_function_registry");
-		parentTree.appendChild(registry, nullptr);
+	// 1. Reuse an existing registry anywhere in the panel tree first
+	if (const juce::ValueTree existing = findChildRecursive(panelTree, "lua_function_registry"); existing.isValid())
+		return existing;
+
+	// 2. Otherwise locate (or create) uiChildWindowContentState under LuaMethodEditor
+	const juce::ValueTree windowManager = findChildRecursive(panelTree, "uiWindowManager");
+	if (!windowManager.isValid())
+		return {};
+
+	for (int i = 0; i < windowManager.getNumChildren(); ++i) {
+		juce::ValueTree childWindow = windowManager.getChild(i);
+		if (childWindow.hasType("uiChildWindow") &&
+			childWindow.getProperty("uiChildWindowName").toString() == "LuaMethodEditor") {
+			juce::ValueTree contentState = childWindow.getChildWithName("uiChildWindowContentState");
+			if (!contentState.isValid()) {
+				contentState = juce::ValueTree("uiChildWindowContentState");
+				childWindow.addChild(contentState, -1, nullptr);
+			}
+
+			juce::ValueTree registry = contentState.getChildWithName("lua_function_registry");
+			if (!registry.isValid()) {
+				registry = juce::ValueTree("lua_function_registry");
+				contentState.addChild(registry, -1, nullptr);
+			}
+
+			return registry;
+		}
 	}
-	DBG("Function registry found or created: " + registry.toXmlString());
-	return registry;
+
+	return {};
 }
 
+juce::ValueTree findLuaFunctionRegistry(const juce::ValueTree &panelTree) {
+	if (!panelTree.isValid())
+		return {};
+
+	juce::ValueTree windowManager = panelTree.getChildWithName("uiWindowManager");
+	if (!windowManager.isValid())
+		return {};
+
+	for (int i = 0; i < windowManager.getNumChildren(); ++i) {
+		juce::ValueTree childWindow = windowManager.getChild(i);
+		if (childWindow.hasType("uiChildWindow") &&
+			childWindow.getProperty("uiChildWindowName").toString() == "LuaMethodEditor") {
+			juce::ValueTree contentState = childWindow.getChildWithName("uiChildWindowContentState");
+			if (contentState.isValid()) {
+				juce::ValueTree registry = contentState.getChildWithName("lua_function_registry");
+				if (registry.isValid())
+					return registry;
+			}
+		}
+	}
+
+	return {};
+}
 } // namespace

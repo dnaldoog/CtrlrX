@@ -38,10 +38,10 @@ bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaM
 juce::String extractIdentifierAt(const juce::String &text, int index);
 juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol);
 
-juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree);
+juce::ValueTree findOrCreateFunctionRegistry(const juce::ValueTree &panelTree);
+static juce::ValueTree findChildRecursive(const juce::ValueTree &parent, const juce::Identifier &type);
 bool isIdentifierChar(juce::juce_wchar ch);
 void syncEntryLineIfFound(juce::ValueTree entry, const juce::CodeDocument &doc, const juce::String &symbol,
 						  int &lineNumber);
-juce::ValueTree findOrCreateFunctionRegistry(juce::ValueTree parentTree);
 void jumpEditorToLine(juce::CodeEditorComponent *editor, juce::CodeDocument &doc, int oneBasedLine);
 } // namespace gtd
