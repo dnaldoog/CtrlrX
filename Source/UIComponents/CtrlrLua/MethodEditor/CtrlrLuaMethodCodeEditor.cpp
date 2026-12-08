@@ -1812,55 +1812,9 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 	case goToDefinitionMenuId: {
 		if (symbol.isEmpty())
 			return true;
-
-		// const juce::String currentMethodName = (method != nullptr) ? method->getName() : juce::String();
-		// const gtd::GtdTargetLocation loc =
-		// 	gtd::findGtdTargetLocation(owner.getOwner().getPanelTree(), symbol, document, currentMethodName);
-
-		// // 1. Persisted ValueTree lookup (luaRegisteredGtdSymbols)
-		// if (loc.found) {
-		// 	const bool isOtherMethod = loc.filePath.isNotEmpty() && loc.filePath != currentMethodName;
-
-		// 	if (!isOtherMethod) {
-		// 		if (loc.lineNumber > 0) {
-		// 			const int verifiedLine = gtd::findDefinitionLineInDocument(document, symbol, loc.lineNumber);
-		// 			gtd::jumpEditorToLine(editorComponent, document, verifiedLine > 0 ? verifiedLine : loc.lineNumber);
-		// 			return true;
-		// 		}
-		// 		if (loc.charPosition >= 0 && editorComponent != nullptr) {
-		// 			editorComponent->moveCaretTo(juce::CodeDocument::Position(document, loc.charPosition), false);
-		// 			editorComponent->scrollToKeepCaretOnScreen();
-		// 			editorComponent->grabKeyboardFocus();
-		// 			return true;
-		// 		}
-		// 	} else {
-		// 		CtrlrLuaMethodCodeEditor *crossTabEditor = owner.openAndFocusMethodEditor(loc.filePath);
-		// 		if (crossTabEditor == nullptr) {
-		// 			AW::showMessageBox(AW::Info, "Go to Definition", "Method \"" + loc.filePath + "\" was not found.");
-		// 			return true;
-		// 		}
-
-		// 		juce::CodeDocument &crossTabDoc = crossTabEditor->getCodeDocument();
-		// 		juce::CodeEditorComponent *crossTabComponent = crossTabEditor->getCodeComponent();
-
-		// 		int candidateLine = loc.lineNumber;
-		// 		if (candidateLine <= 0 && loc.charPosition >= 0 && loc.charPosition < crossTabDoc.getNumCharacters()) {
-		// 			candidateLine = juce::CodeDocument::Position(crossTabDoc, loc.charPosition).getLineNumber() + 1;
-		// 		}
-
-		// 		if (candidateLine > 0) {
-		// 			const int verifiedLine = gtd::findDefinitionLineInDocument(crossTabDoc, symbol, candidateLine);
-		// 			if (verifiedLine > 0) {
-		// 				gtd::jumpEditorToLine(crossTabComponent, crossTabDoc, verifiedLine);
-		// 				return true;
-		// 			}
-		// 		}
-		// 		// If the definition wasn't verified on crossTabDoc, fall through to legacy lookup / cross-method scan
-		// 	}
-		// }
-
-		// 2. Fallback: existing FUNCTION registry & cross-method re-registration
-		juce::ValueTree entry = gtd::findFunctionEntry(owner.getComponentTree(), symbol);
+		// Fallback: existing FUNCTION registry & cross-method re-registration
+		const juce::ValueTree panelTree = owner.getOwner().getPanelTree();
+		juce::ValueTree entry = gtd::findFunctionEntry(panelTree, symbol);
 		if (!entry.isValid()) {
 			AW::showMessageBox(AW::Info, "Go to Definition", "Function \"" + symbol + "\" is not registered yet.");
 			return true;
