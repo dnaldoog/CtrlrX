@@ -25,18 +25,16 @@ CtrlrPanelRegisteredFunctions::CtrlrPanelRegisteredFunctions(CtrlrPanelEditor& _
     addAndMakeVisible(searchField);
 
     refreshButton.addListener(this);
-    addAndMakeVisible(refreshButton);
+	addAndMakeVisible(refreshButton);
+	addAndMakeVisible(saveButton);
+	addAndMakeVisible(loadButton);
+	addAndMakeVisible(clearButton);
 
-addAndMakeVisible(saveButton);
-addAndMakeVisible(loadButton);
-addAndMakeVisible(clearButton);
+	saveButton.onClick = [this] { saveRegistryToXml(); };
+	loadButton.onClick = [this] { loadRegistryFromXml(); };
+	clearButton.onClick = [this] { clearAllEntries(); };
 
-saveButton.onClick  = [this] { saveRegistryToXml(); };
-loadButton.onClick  = [this] { loadRegistryFromXml(); };
-clearButton.onClick = [this] { clearAllEntries(); };
-
-
-    addAndMakeVisible(table);
+	addAndMakeVisible(table);
     table.setModel(this);
     table.setOutlineThickness(1);
     table.setHeaderHeight(24);
@@ -46,8 +44,8 @@ clearButton.onClick = [this] { clearAllEntries(); };
 
     auto& header = table.getHeader();
     header.addColumn("Function", ColName, 180, 100, 400);
-    header.addColumn("Method", ColMethod, 150, 90, 300);
-    header.addColumn("Line", ColLine, 70, 50, 100);
+	header.addColumn("Doc", ColMethod, 150, 90, 300);
+	header.addColumn("Line", ColLine, 70, 50, 100);
     header.addColumn("Snippet", ColSnippet, 320, 140, 800);
 
     refresh();
@@ -82,33 +80,33 @@ void CtrlrPanelRegisteredFunctions::refresh()
     masterFunctionList.clear();
 
     juce::ValueTree registry = gtd::findOrCreateFunctionRegistry(owner.getOwner().getPanelTree());
-  DBG("RegisteredFunctions count: " + juce::String(registry.isValid() ? registry.getNumChildren() : -1));
-  DBG("Registry XML:\n" + (registry.isValid() ? registry.createXml()->toString() : "invalid"));
-  if (listenedRegistry.isValid())
-      DBG("listenedRegistry is valid");
-  else
-      DBG("listenedRegistry is invalid");
-  if (registry.isValid()) {
-	  updateRegistryListener(registry);
-	  if (const auto xml = registry.createXml())
-		  DBG("[refresh() registry XML]\n" + xml->toString());
-	  DBG("Registry parent type: " + registry.getParent().getType().toString());
+	//   DBG("RegisteredFunctions count: " + juce::String(registry.isValid() ? registry.getNumChildren() : -1));
+	//   DBG("Registry XML:\n" + (registry.isValid() ? registry.createXml()->toString() : "invalid"));
+	//   if (listenedRegistry.isValid())
+	//       DBG("listenedRegistry is valid");
+	//   else
+	//       DBG("listenedRegistry is invalid");
+	if (registry.isValid()) {
+		updateRegistryListener(registry);
+		if (const auto xml = registry.createXml())
+			//   DBG("[refresh() registry XML]\n" + xml->toString());
+			//   DBG("Registry parent type: " + registry.getParent().getType().toString());
 
-	  for (int i = 0; i < registry.getNumChildren(); ++i) {
-		  const juce::ValueTree child = registry.getChild(i);
-		  if (!child.hasType("regfunc") && !child.hasType("FUNCTION"))
-			  continue;
+			for (int i = 0; i < registry.getNumChildren(); ++i) {
+				const juce::ValueTree child = registry.getChild(i);
+				if (!child.hasType("regfunc") && !child.hasType("FUNCTION"))
+					continue;
 
-		  RegisteredFunctionEntry item;
-		  item.name = child.getProperty("name").toString();
-		  item.method = child.getProperty("method").toString();
-		  item.file = child.getProperty("file").toString();
-		  item.line = static_cast<int>(child.getProperty("line", 1));
-		  item.snippet = child.getProperty("snippet").toString().trim();
+				RegisteredFunctionEntry item;
+				item.name = child.getProperty("name").toString();
+				item.method = child.getProperty("method").toString();
+				item.file = child.getProperty("file").toString();
+				item.line = static_cast<int>(child.getProperty("line", 1));
+				item.snippet = child.getProperty("snippet").toString().trim();
 
-		  if (item.name.isNotEmpty())
-			  masterFunctionList.add(item);
-	  }
+				if (item.name.isNotEmpty())
+					masterFunctionList.add(item);
+			}
   }
 
 	applyFuzzyFilter();
