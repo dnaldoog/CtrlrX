@@ -1,4 +1,5 @@
 #include "CtrlrPanel.h"
+#include "../../UIComponents/CtrlrLua/MethodEditor/CtrlrLuaGtdHelpers.h"
 #include "CtrlrComponents/CtrlrComponent.h"
 #include "CtrlrComponents/CtrlrComponentTypeManager.h"
 #include "CtrlrInlineUtilitiesGUI.h"
@@ -2362,7 +2363,25 @@ Result CtrlrPanel::restoreState(const ValueTree &savedState) {
 	if (savedState.getChildWithName(Ids::panelCustomData).isValid()) {
 		setCustomData(savedState.getChildWithName(Ids::panelCustomData));
 	}
+	if (savedState.getChildWithName(Ids::resourceExportList).isValid()) {
+		Result resourceImport = resourceManager.restoreState(savedState.getChildWithName(Ids::resourceExportList));
 
+		if (!resourceImport.wasOk()) {
+			WARN("Failed to load panel: " + resourceImport.getErrorMessage());
+
+			setRestoreState(false);
+			return (resourceImport);
+		}
+	}
+	if (const juce::ValueTree savedRegistry = savedState.getChildWithName("lua_function_registry");
+		savedRegistry.isValid()) {
+		juce::ValueTree targetRegistry = gtd::findOrCreateFunctionRegistry(panelTree);
+		if (targetRegistry.isValid()) {
+			targetRegistry.removeAllChildren(nullptr);
+			for (int i = 0; i < savedRegistry.getNumChildren(); ++i)
+				targetRegistry.addChild(savedRegistry.getChild(i).createCopy(), -1, nullptr);
+		}
+	}
 	setRestoreState(false);
 
 	if (owner.getInstanceMode() == InstanceMulti) {

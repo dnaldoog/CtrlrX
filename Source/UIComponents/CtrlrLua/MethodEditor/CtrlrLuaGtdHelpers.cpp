@@ -349,9 +349,15 @@ bool reregisterAndJumpAcrossMethods(CtrlrLuaMethodEditor &owner, const CtrlrLuaM
 }
 
 juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const juce::String &symbol) {
+	if (!registryOrParent.isValid())
+		return {};
+
 	juce::ValueTree registry = registryOrParent.hasType("lua_function_registry")
 								   ? registryOrParent
 								   : registryOrParent.getChildWithName("lua_function_registry");
+
+	if (!registry.isValid())
+		registry = findChildRecursive(registryOrParent, "lua_function_registry");
 
 	if (!registry.isValid())
 		return {};
@@ -363,6 +369,7 @@ juce::ValueTree findFunctionEntry(const juce::ValueTree &registryOrParent, const
 			return child;
 		}
 	}
+
 	return {};
 }
 
@@ -417,32 +424,15 @@ juce::ValueTree findOrCreateFunctionRegistry(const juce::ValueTree &panelTree) {
 	if (const juce::ValueTree existing = findChildRecursive(panelTree, "lua_function_registry"); existing.isValid())
 		return existing;
 
-	// 2. Otherwise locate (or create) uiChildWindowContentState under LuaMethodEditor
-	const juce::ValueTree windowManager = findChildRecursive(panelTree, "uiWindowManager");
-	if (!windowManager.isValid())
-		return {};
-
-	for (int i = 0; i < windowManager.getNumChildren(); ++i) {
-		juce::ValueTree childWindow = windowManager.getChild(i);
-		if (childWindow.hasType("uiChildWindow") &&
-			childWindow.getProperty("uiChildWindowName").toString() == "LuaMethodEditor") {
-			juce::ValueTree contentState = childWindow.getChildWithName("uiChildWindowContentState");
-			if (!contentState.isValid()) {
-				contentState = juce::ValueTree("uiChildWindowContentState");
-				childWindow.addChild(contentState, -1, nullptr);
-			}
-
-			juce::ValueTree registry = contentState.getChildWithName("lua_function_registry");
-			if (!registry.isValid()) {
-				registry = juce::ValueTree("lua_function_registry");
-				contentState.addChild(registry, -1, nullptr);
-			}
-
-			return registry;
-		}
+	// 2. Attach directly to the persistent panelTree instead of uiChildWindowContentState
+	juce::ValueTree mutablePanelTree(panelTree);
+	juce::ValueTree registry = mutablePanelTree.getChildWithName("lua_function_registry");
+	if (!registry.isValid()) {
+		registry = juce::ValueTree("lua_function_registry");
+		mutablePanelTree.addChild(registry, -1, nullptr);
 	}
 
-	return {};
+	return registry;
 }
 
 juce::ValueTree findLuaFunctionRegistry(const juce::ValueTree &panelTree) {
