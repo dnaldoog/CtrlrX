@@ -1209,15 +1209,15 @@ CtrlrLuaMethodProperty::CtrlrLuaMethodProperty(const Value &_valueToControl, con
 	editMethodButton->setMouseCursor(MouseCursor::PointingHandCursor);
 	newMethodButton->setMouseCursor(MouseCursor::PointingHandCursor);
 	deleteMethodButton->setMouseCursor(MouseCursor::PointingHandCursor);
-
+	if (owner != nullptr) {
+		methodTree = owner->getCtrlrLuaManager().getMethodManager().getManagerTree();
+		methodTree.addListener(this);
+	}
 	setSize(200, 25);
 }
 
 CtrlrLuaMethodProperty::~CtrlrLuaMethodProperty() {
-	// deleteAndZero(methodSelectorCombo);
-	// deleteAndZero(editMethodButton);
-	// deleteAndZero(newMethodButton);
-	// deleteAndZero(deleteMethodButton);
+	methodTree.removeListener(this);
 }
 
 void CtrlrLuaMethodProperty::resized() {
@@ -1247,7 +1247,26 @@ void CtrlrLuaMethodProperty::comboBoxChanged(ComboBox *comboBoxThatHasChanged) {
         methodSelectorCombo->setText(cleanName, dontSendNotification);
     }
 }
+void CtrlrLuaMethodProperty::valueTreeChildAdded(juce::ValueTree &, juce::ValueTree &child) {
+	if (child.hasType(Ids::luaMethod) || child.hasType(Ids::luaMethodGroup))
+		refreshLater();
+}
 
+void CtrlrLuaMethodProperty::valueTreeChildRemoved(juce::ValueTree &, juce::ValueTree &child, int) {
+	if (child.hasType(Ids::luaMethod) || child.hasType(Ids::luaMethodGroup))
+		refreshLater();
+}
+
+// Deferred so the manager's own listener has already dropped the method
+// from getMethodList() before the combo is rebuilt.
+void CtrlrLuaMethodProperty::refreshLater() {
+	juce::Component::SafePointer<CtrlrLuaMethodProperty> safeThis(this);
+
+	juce::MessageManager::callAsync([safeThis]() {
+		if (safeThis != nullptr)
+			safeThis->refresh();
+	});
+}
 void CtrlrLuaMethodProperty::buttonClicked(Button *buttonThatWasClicked) {
 	// Returns the selected method name with the tag stripped, or an empty
 	// string if nothing usable is selected (blank or the "none" placeholder).
@@ -1350,9 +1369,21 @@ void CtrlrLuaMethodProperty::buttonClicked(Button *buttonThatWasClicked) {
 			return;
 		}
 
-		owner->getCtrlrLuaManager().getMethodManager().deleteMethod(selectedMethod);
+		juce::Component::SafePointer<CtrlrLuaMethodProperty> safeThis(this);
 
-		refresh();
+		AW::showOkCancelAsyncSafe(AW::Question, "Confirm Deletion",
+								  "Delete method \"" + selectedMethod + "\"?\n\nThis cannot be undone.",
+								  [safeThis, selectedMethod](int result) {
+									  if (safeThis == nullptr || result != 1 || safeThis->owner == nullptr) {
+										  return;
+									  }
+
+									  auto &mm = safeThis->owner->getCtrlrLuaManager().getMethodManager();
+
+									  if (auto *m = mm.getMethodByName(selectedMethod)) {
+										  mm.removeMethod(m->getUuid()); // the listener in step 4 refreshes the combo
+									  }
+								  });
 	}
 }
 

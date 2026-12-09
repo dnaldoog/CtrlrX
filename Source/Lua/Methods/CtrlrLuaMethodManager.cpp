@@ -186,12 +186,14 @@ void CtrlrLuaMethodManager::removeGroup(ValueTree groupToRemove) {
 	// --------------------------------------------------------
 
 	ValueTree parent = groupToRemove.getParent();
-
-	for (int i = 0; i < groupToRemove.getNumChildren(); i++) {
+	// previously: the loop skipped every second method
+	for (int i = groupToRemove.getNumChildren(); --i >= 0;) {
 		ValueTree child = groupToRemove.getChild(i);
-		if (child.isValid() && child.hasType(Ids::luaMethod)) {
-			removeMethod(child.getProperty(Ids::uuid).toString());
-		}
+
+		if (child.hasType(Ids::luaMethod))
+			removeMethod(Uuid(child.getProperty(Ids::uuid).toString()));
+		else if (child.hasType(Ids::luaMethodGroup))
+			removeGroup(child);
 	}
 	parent.removeChild(groupToRemove, nullptr);
 }
@@ -238,8 +240,6 @@ void CtrlrLuaMethodManager::valueTreeChildAdded(ValueTree &parentTree, ValueTree
 		methods.add(new CtrlrLuaMethod(*this, child));
 	}
 }
-
-void CtrlrLuaMethodManager::deleteMethod(const Uuid &methodUuid) {}
 
 void CtrlrLuaMethodManager::valueTreeChildRemoved(ValueTree &parentTree, ValueTree &child, int) {
 	if (child.hasType(Ids::luaMethod)) {
@@ -485,6 +485,31 @@ void CtrlrLuaMethodManager::setMethodEditor(CtrlrLuaMethodEditor *_currentMethod
 	currentMethodEditor = _currentMethodEditor;
 }
 
+// Collect the identifiers of every property whose editor type is LuaMethod.
+static void collectLuaMethodPropertyIds(const ValueTree &idTree, Array<Identifier> &out) {
+	if (CtrlrIDManager::stringToType(idTree.getProperty("type").toString()) == CtrlrIDManager::LuaMethod) {
+		const String name = idTree.getProperty(Ids::name).toString();
+		if (name.isNotEmpty())
+			out.addIfNotAlreadyThere(Identifier(name));
+	}
+
+	for (int i = 0; i < idTree.getNumChildren(); ++i)
+		collectLuaMethodPropertyIds(idTree.getChild(i), out);
+}
+
+// Reset every LuaMethod-typed property that holds methodName (whole panel tree).
+static void clearMethodReferences(ValueTree t, const String &methodName, const Array<Identifier> &methodPropertyIds) {
+	for (int i = 0; i < t.getNumProperties(); ++i) {
+		const Identifier id = t.getPropertyName(i);
+
+		if (methodPropertyIds.contains(id) && t.getProperty(id).toString() == methodName)
+			t.setProperty(id, COMBO_NONE_ITEM, nullptr);
+	}
+
+	for (int i = 0; i < t.getNumChildren(); ++i)
+		clearMethodReferences(t.getChild(i), methodName, methodPropertyIds);
+}
+
 void CtrlrLuaMethodManager::removeMethod(const Uuid methodUuid) {
     CtrlrLuaMethod *method = getMethodByUuid(methodUuid);
     if (!method) {
@@ -519,10 +544,16 @@ void CtrlrLuaMethodManager::removeMethod(const Uuid methodUuid) {
             return;
         }
     }
-    // ---------------------------------------------------------
-
-    // --- Delete the physical .lua file from disk if external editing is enabled ---
-    if ((bool)owner.getOwner().getProperty(Ids::ctrlrLuaExternalEditorEnabled)) {
+	// ---------------------------------------------------------
+	// --- Point every property that referenced this method at "none" ---
+	{
+		Array<Identifier> methodPropertyIds;
+		collectLuaMethodPropertyIds(owner.getOwner().getCtrlrManagerOwner().getIDManager().getObjectTree(),
+									methodPropertyIds);
+		clearMethodReferences(owner.getOwner().getPanelTree(), methodName, methodPropertyIds);
+	}
+	// --- Delete the physical .lua file from disk if external editing is enabled ---
+	if ((bool)owner.getOwner().getProperty(Ids::ctrlrLuaExternalEditorEnabled)) {
         juce::File scriptsDir = owner.getPanelWorkspaceDir();
         juce::String sourcePath = child.getProperty(Ids::luaMethodSourcePath).toString();
         

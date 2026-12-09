@@ -381,10 +381,14 @@ class CtrlrFontPropertyComponent : public Component,
 class CtrlrLuaMethodProperty : public Component,
 							   public ComboBox::Listener,
 							   public Button::Listener,
+							   juce::ValueTree::Listener,
 							   public CtrlrPropertyChild {
 	public:
 		CtrlrLuaMethodProperty(const Value &_valueToControl, const Identifier &_id, CtrlrPanel *_owner);
 		~CtrlrLuaMethodProperty();
+		void valueTreeChildAdded(juce::ValueTree &parentTree, juce::ValueTree &child) override;
+		void valueTreeChildRemoved(juce::ValueTree &parentTree, juce::ValueTree &child, int index) override;
+
 		void refresh();
 		void resized();
 		void comboBoxChanged(ComboBox *comboBoxThatHasChanged);
@@ -399,6 +403,8 @@ class CtrlrLuaMethodProperty : public Component,
 		std::unique_ptr<DrawableButton> editMethodButton;
 		std::unique_ptr<DrawableButton> newMethodButton;
 		std::unique_ptr<DrawableButton> deleteMethodButton;
+		void refreshLater();
+		juce::ValueTree methodTree;
 };
 
 class CtrlrModulatorListProperty : public CtrlrPropertyChild,
