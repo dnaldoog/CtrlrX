@@ -6,7 +6,7 @@
 - *FIX*: Fixed: Dragging methods between groups in the Lua editor now works
 reliably wherever the insertion marker is shown, and methods can be
 reordered within a group.
-
+- https://github.com/dnaldoog/CtrlrX/commit/56661d7d8e320c82aeb7e7f1f42b8cadad5a503d
 
 ### CtrlrX v8.0.95 12/09/2026
 
