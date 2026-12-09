@@ -3,6 +3,10 @@
 
 ### CtrlrX v8.0.95.1 12/09/2026
 - *FIX*:  Change LuaMinify to preserve comments
+- *FIX*: Fixed: Dragging methods between groups in the Lua editor now works
+reliably wherever the insertion marker is shown, and methods can be
+reordered within a group.
+
 
 ### CtrlrX v8.0.95 12/09/2026
 
