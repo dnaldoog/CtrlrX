@@ -961,6 +961,10 @@
                   file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaCodeTokeniser.h"/>
             <FILE id="YPDQdL" name="CtrlrLuaCodeTokeniserFunctions.h" compile="0"
                   resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaCodeTokeniserFunctions.h"/>
+            <FILE id="PeZa4c" name="CtrlrLuaGtdHelpers.cpp" compile="1" resource="0"
+                  file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaGtdHelpers.cpp"/>
+            <FILE id="K4Qcs0" name="CtrlrLuaGtdHelpers.h" compile="0" resource="0"
+                  file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaGtdHelpers.h"/>
             <FILE id="gpXl6W" name="CtrlrLuaMethodAutoCompleteManager.cpp" compile="1"
                   resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaMethodAutoCompleteManager.cpp"/>
             <FILE id="Qy95en" name="CtrlrLuaMethodAutoCompleteManager.h" compile="0"
@@ -1025,6 +1029,9 @@
                   resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaPanelScriptWatcher.cpp"/>
             <FILE id="nqvJ16" name="CtrlrLuaPanelScriptWatcher.h" compile="0" resource="0"
                   file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaPanelScriptWatcher.h"/>
+            <FILE id="Fs9ySb" name="CtrlrLuaTidy.cpp" compile="1" resource="0"
+                  file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaTidy.cpp"/>
+            <FILE id="GOomJD" name="CtrlrLuaTidy.h" compile="0" resource="0" file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaTidy.h"/>
             <FILE id="ZLO4iT" name="CtrlrLuaWorkspaceSync.h" compile="0" resource="0"
                   file="Source/UIComponents/CtrlrLua/MethodEditor/CtrlrLuaWorkspaceSync.h"/>
             <FILE id="aOE6gd" name="CtrlrMethodEditorTabCloseButton.cpp" compile="1"
@@ -1115,6 +1122,10 @@
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelProperties.cpp"/>
           <FILE id="ocBdgp" name="CtrlrPanelProperties.h" compile="0" resource="0"
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelProperties.h"/>
+          <FILE id="Q6HSUP" name="CtrlrPanelRegisteredFunctions.cpp" compile="1"
+                resource="0" file="Source/UIComponents/CtrlrPanel/CtrlrPanelRegisteredFunctions.cpp"/>
+          <FILE id="h4Sxy6" name="CtrlrPanelRegisteredFunctions.h" compile="0"
+                resource="0" file="Source/UIComponents/CtrlrPanel/CtrlrPanelRegisteredFunctions.h"/>
           <FILE id="nb0t6Z" name="CtrlrPanelResourceEditor.cpp" compile="1" resource="0"
                 file="Source/UIComponents/CtrlrPanel/CtrlrPanelResourceEditor.cpp"/>
           <FILE id="URoGgX" name="CtrlrPanelResourceEditor.h" compile="0" resource="0"

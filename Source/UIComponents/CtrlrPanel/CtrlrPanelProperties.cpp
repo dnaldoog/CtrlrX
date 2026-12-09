@@ -1,11 +1,11 @@
-#include "stdafx.h"
-#include "CtrlrPanelEditor.h"
-#include "CtrlrPanelUtilities.h"
 #include "CtrlrLog.h"
 #include "CtrlrPanelComponentProperties.h"
-#include "CtrlrPanelResourceEditor.h"
+#include "CtrlrPanelEditor.h"
 #include "CtrlrPanelModulatorMatrix.h"
-
+#include "CtrlrPanelRegisteredFunctions.h"
+#include "CtrlrPanelResourceEditor.h"
+#include "CtrlrPanelUtilities.h"
+#include "stdafx.h"
 
 #include "CtrlrPanelProperties.h"
 
@@ -19,7 +19,7 @@ CtrlrPanelProperties::CtrlrPanelProperties(CtrlrPanelEditor& _owner)
     addAndMakeVisible(tabbedComponent = new TabbedComponent(TabbedButtonBar::TabsAtRight));
 
     tabbedComponent->setTabBarDepth(owner.getOwner().getOwner().getProperty(Ids::ctrlrTabBarDepth));
-    tabbedComponent->setCurrentTabIndex(-1);
+    tabbedComponent->setCurrentTabIndex(0);
     tabbedComponent->setOutline(1);
 
 	auto *props = new CtrlrPanelComponentProperties(owner);
@@ -38,11 +38,11 @@ CtrlrPanelProperties::CtrlrPanelProperties(CtrlrPanelEditor& _owner)
         true
     );
 
-    tabbedComponent->addTab("Flag Matrix",
-    getLookAndFeel().findColour(TabbedComponent::backgroundColourId),
-    new CtrlrPanelModulatorMatrix(owner),
-    true
-);
+	tabbedComponent->addTab("Flag Matrix", getLookAndFeel().findColour(TabbedComponent::backgroundColourId),
+							new CtrlrPanelModulatorMatrix(owner), true);
+
+	tabbedComponent->addTab("Registered Functions", getLookAndFeel().findColour(TabbedComponent::backgroundColourId),
+							new CtrlrPanelRegisteredFunctions(owner), true);
 	/*MOVED TO CtrlrEditor.h Probably needs a separate file h/cpp*/
 	// NEW: Add Expressions tab
     // tabbedComponent->addTab("Expressions",

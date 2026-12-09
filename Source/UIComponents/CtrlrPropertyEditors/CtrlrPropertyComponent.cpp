@@ -1249,96 +1249,37 @@ void CtrlrLuaMethodProperty::comboBoxChanged(ComboBox *comboBoxThatHasChanged) {
 }
 
 void CtrlrLuaMethodProperty::buttonClicked(Button *buttonThatWasClicked) {
+	// Returns the selected method name with the tag stripped, or an empty
+	// string if nothing usable is selected (blank or the "none" placeholder).
+	auto getSelectedMethod = [this]() -> juce::String {
+		if (methodSelectorCombo == nullptr) {
+			return {};
+		}
+
+		const juce::String name = cleanMethodName(methodSelectorCombo->getText());
+
+		if (name.isEmpty() || name == COMBO_NONE_ITEM) {
+			return {};
+		}
+
+		return name;
+	};
+
 	// --- EDIT METHOD BUTTON ---
 	if (buttonThatWasClicked == editMethodButton.get()) {
-		// Strip tag before passing to method editor
-		const juce::String selectedMethod = cleanMethodName(methodSelectorCombo->getText());
+		const juce::String selectedMethod = getSelectedMethod();
 
-		if (selectedMethod.isEmpty() || selectedMethod == COMBO_NONE_ITEM) {
+		if (selectedMethod.isEmpty() || owner == nullptr) {
 			return;
 		}
 
-		if (owner != nullptr) {
-			owner->getPanelWindowManager().show(CtrlrPanelWindowManager::LuaMethodEditor);
+		owner->getPanelWindowManager().show(CtrlrPanelWindowManager::LuaMethodEditor);
 
-			auto *ed = dynamic_cast<CtrlrLuaMethodEditor *>(
-				owner->getPanelWindowManager().getContent(CtrlrPanelWindowManager::LuaMethodEditor));
+		auto *ed = dynamic_cast<CtrlrLuaMethodEditor *>(
+			owner->getPanelWindowManager().getContent(CtrlrPanelWindowManager::LuaMethodEditor));
 
-			if (ed != nullptr) {
-				ed->setEditedMethod(selectedMethod);
-			}
-		}
-	}
-	// --- NEW METHOD BUTTON ---
-	else if (buttonThatWasClicked == newMethodButton.get()) {
-		auto *w = new juce::AlertWindow("Method name", "New method name", juce::AlertWindow::QuestionIcon, this);
-		w->addTextEditor("methodName", "myMethod", "Method", false);
-		w->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
-		w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
- 
-		juce::Component::SafePointer<CtrlrLuaMethodProperty> safeThis(this);
- 
-		w->enterModalState(true, juce::ModalCallbackFunction::create([safeThis, w](int result) {
-							   if (safeThis != nullptr && result == 1) {
-								   if (auto *panelOwner = safeThis->owner) {
-									   const juce::String newMethodName = w->getTextEditorContents("methodName");
-									   auto &methodManager = panelOwner->getCtrlrLuaManager().getMethodManager();
- 
-									   if (!methodManager.isValidMethodName(newMethodName)) {
-										   juce::AlertWindow::showMessageBoxAsync(
-											   juce::AlertWindow::WarningIcon, "Invalid method name",
-											   "Method names must start with a letter or underscore and contain "
-											   "only letters, digits, and underscores.");
-										   return;
-									   }
- 
-									   // NEW: names must be unique across ALL groups.
-									   if (methodManager.methodNameExists(newMethodName)) {
-										   juce::AlertWindow::showMessageBoxAsync(
-											   juce::AlertWindow::WarningIcon, "Method name already in use",
-											   "A method named \"" + newMethodName + "\" already exists (in: " +
-												   methodManager.getMethodLocationByName(newMethodName) + ").\n\n"
-												   "Method names must be unique across all groups, because Lua "
-												   "methods are global functions. Please choose a different name.");
-										   return;
-									   }
- 
-									   // 1. Add method to MethodManager (bail out if it refuses for any reason,
-									   //    otherwise step 3 would select a pre-existing method of that name)
-									   if (!methodManager.addMethod(juce::ValueTree(), newMethodName, "",
-																	safeThis->id.toString()))
-										   return;
- 
-									   // 2. Refresh property dropdown AFTER method is created
-									   safeThis->refresh();
- 
-									   // 3. Set newly created method in the combo box
-									   if (safeThis->methodSelectorCombo != nullptr) {
-										   safeThis->methodSelectorCombo->setText(newMethodName,
-																				  juce::sendNotificationAsync);
-									   }
-								   }
-							   }
-						   }),
-						   true); // 'true' auto-deletes window 'w' when closed
-	}
-	// --- DELETE METHOD BUTTON ---
-	else if (buttonThatWasClicked == deleteMethodButton.get()) {
-		const juce::String selectedMethod = methodSelectorCombo->getText();
-
-		if (selectedMethod.isEmpty() || selectedMethod == COMBO_NONE_ITEM) {
-			return;
-		}
-
-		if (owner != nullptr) {
-			owner->getPanelWindowManager().show(CtrlrPanelWindowManager::LuaMethodEditor);
-
-			auto *ed = dynamic_cast<CtrlrLuaMethodEditor *>(
-				owner->getPanelWindowManager().getContent(CtrlrPanelWindowManager::LuaMethodEditor));
-
-			if (ed != nullptr) {
-				ed->setEditedMethod(selectedMethod);
-			}
+		if (ed != nullptr) {
+			ed->setEditedMethod(selectedMethod);
 		}
 	}
 	// --- NEW METHOD BUTTON ---
@@ -1350,33 +1291,66 @@ void CtrlrLuaMethodProperty::buttonClicked(Button *buttonThatWasClicked) {
 
 		juce::Component::SafePointer<CtrlrLuaMethodProperty> safeThis(this);
 
-		w->enterModalState(true, juce::ModalCallbackFunction::create([safeThis, w](int result) {
-							   if (safeThis != nullptr && result == 1) {
-								   if (auto *panelOwner = safeThis->owner) {
-									   const juce::String newMethodName = w->getTextEditorContents("methodName");
+		w->enterModalState(
+			true, juce::ModalCallbackFunction::create([safeThis, w](int result) {
+				if (safeThis == nullptr || result != 1) {
+					return;
+				}
 
-									   // 1. Add method to MethodManager
-									   panelOwner->getCtrlrLuaManager().getMethodManager().addMethod(
-										   juce::ValueTree(), newMethodName, "", safeThis->id.toString());
+				auto *panelOwner = safeThis->owner;
 
-									   // 2. Refresh property dropdown AFTER method is created
-									   safeThis->refresh();
+				if (panelOwner == nullptr) {
+					return;
+				}
 
-									   // 3. Set newly created method in the combo box
-									   if (safeThis->methodSelectorCombo != nullptr) {
-										   safeThis->methodSelectorCombo->setText(newMethodName,
-																				  juce::sendNotificationAsync);
-									   }
-								   }
-							   }
-						   }),
-						   true); // 'true' auto-deletes window 'w' when closed
+				const juce::String newMethodName = w->getTextEditorContents("methodName");
+				auto &methodManager = panelOwner->getCtrlrLuaManager().getMethodManager();
+
+				if (!methodManager.isValidMethodName(newMethodName)) {
+					juce::AlertWindow::showMessageBoxAsync(
+						juce::AlertWindow::WarningIcon, "Invalid method name",
+						"Method names must start with a letter or underscore and contain "
+						"only letters, digits, and underscores.");
+					return;
+				}
+
+				// Names must be unique across ALL groups (Lua methods are global functions).
+				if (methodManager.methodNameExists(newMethodName)) {
+					juce::AlertWindow::showMessageBoxAsync(
+						juce::AlertWindow::WarningIcon, "Method name already in use",
+						"A method named \"" + newMethodName +
+							"\" already exists (in: " + methodManager.getMethodLocationByName(newMethodName) +
+							").\n\n"
+							"Method names must be unique across all groups, because Lua "
+							"methods are global functions. Please choose a different name.");
+					return;
+				}
+
+				// 1. Add method to MethodManager (bail out if it refuses for any reason,
+				//    otherwise step 3 would select a pre-existing method of that name)
+				if (!methodManager.addMethod(juce::ValueTree(), newMethodName, "", safeThis->id.toString())) {
+					return;
+				}
+
+				// 2. Refresh property dropdown AFTER method is created
+				safeThis->refresh();
+
+				// 3. Select the newly created method in the combo box
+				if (safeThis->methodSelectorCombo != nullptr) {
+					safeThis->methodSelectorCombo->setText(newMethodName, juce::sendNotificationAsync);
+				}
+			}),
+			true); // 'true' auto-deletes window 'w' when closed
 	}
 	// --- DELETE METHOD BUTTON ---
 	else if (buttonThatWasClicked == deleteMethodButton.get()) {
-		if (owner != nullptr) {
-			owner->getCtrlrLuaManager().getMethodManager().deleteMethod(methodSelectorCombo->getText());
+		const juce::String selectedMethod = getSelectedMethod();
+
+		if (selectedMethod.isEmpty() || owner == nullptr) {
+			return;
 		}
+
+		owner->getCtrlrLuaManager().getMethodManager().deleteMethod(selectedMethod);
 
 		refresh();
 	}

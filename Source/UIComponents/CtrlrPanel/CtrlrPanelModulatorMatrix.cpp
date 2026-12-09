@@ -245,7 +245,7 @@ Component* CtrlrPanelModulatorMatrix::refreshComponentForCell(int rowNumber, int
 
             if (active)
             {
-                // If checked Exclude Snapshot, force IsStatic to 0
+                // If checked, Exclude Snapshot: force IsStatic to 0
                 mod->setProperty(Ids::modulatorIsStatic, 0);
             }
 
