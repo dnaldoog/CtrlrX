@@ -1222,7 +1222,7 @@ var CtrlrLuaMethodEditor::getDragSourceDescription(Array<ValueTree> &selectedTre
 
 void CtrlrLuaMethodEditor::itemDropped(ValueTree &targetItem, const DragAndDropTarget::SourceDetails &dragSourceDetails,
 									   int insertIndex) {
-	DBG("drop target=" + targetItem.getType().toString() + " idx=" + String(insertIndex));
+	//DBG("drop target=" + targetItem.getType().toString() + " idx=" + String(insertIndex));
 
 	if (!(targetItem.hasType(Ids::luaMethodGroup) || targetItem.hasType(Ids::luaManagerMethods))) {
 		return;
@@ -1239,7 +1239,7 @@ void CtrlrLuaMethodEditor::itemDropped(ValueTree &targetItem, const DragAndDropT
 		auto *sourceItem = dynamic_cast<CtrlrValueTreeEditorItem *>(methodTree->findItemFromIdentifierString(id));
 
 		if (sourceItem == nullptr) {
-			DBG("itemDropped: no item for id '" + id + "'");
+		//	DBG("itemDropped: no item for id '" + id + "'");
 			continue;
 		}
 
