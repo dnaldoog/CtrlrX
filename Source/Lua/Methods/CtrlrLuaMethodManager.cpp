@@ -569,12 +569,19 @@ void CtrlrLuaMethodManager::removeMethod(const Uuid methodUuid) {
             }
         }
     }
-
-    method->remove();
-    parent.removeChild(child, nullptr);
+	// Close the editor tab while the method object is still alive
+	// for deleting open tab to prevent dangling pointer crash
+	if (currentMethodEditor != nullptr) {
+		currentMethodEditor->closeTabForMethod(child);
+	}
+	method->remove();
+	parent.removeChild(child, nullptr);
 
     methods.removeObject(method);
-    DBG("Successfully removed regular method: " + methodName);
+	if (currentMethodEditor != nullptr) { // for deleting open tab to prevent dangling pointer crash
+		currentMethodEditor->updateRootItem();
+	}
+	DBG("Successfully removed regular method: " + methodName);
 }
 	// -----------------------------------------------------------------------------
 

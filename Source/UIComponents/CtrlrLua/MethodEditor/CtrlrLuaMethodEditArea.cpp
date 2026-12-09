@@ -186,14 +186,25 @@ void CtrlrLuaMethodEditArea::showDebuggerTab()
 }
 
 void CtrlrLuaMethodEditArea::closeTabWithMethod(const ValueTree &item) {
+	const String uuidToClose = item.getProperty(Ids::uuid).toString();
+
 	for (int i = 0; i < upperTabs->getNumTabs(); i++) {
 		CtrlrLuaMethodCodeEditor *ed = dynamic_cast<CtrlrLuaMethodCodeEditor *>(upperTabs->getTabContentComponent(i));
-		if (ed != nullptr) {
-			if (ed->getMethod()->getUuid() == item.getProperty(Ids::uuid).toString()) {
-				upperTabs->removeTab(i);
-				upperTabs->setCurrentTabIndex(i == 0 ? i + 1 : i - 1, true);
-				break;
+
+		if (ed == nullptr) {
+			continue;
+		}
+
+		CtrlrLuaMethod *m = ed->getMethod();
+
+		if (m != nullptr && m->getUuid() == uuidToClose) {
+			upperTabs->removeTab(i); // deletes ed: do not touch it after this
+
+			if (upperTabs->getNumTabs() > 0) {
+				upperTabs->setCurrentTabIndex(juce::jmin(i, upperTabs->getNumTabs() - 1), true);
 			}
+
+			break;
 		}
 	}
 }
