@@ -1730,7 +1730,7 @@ void CtrlrLuaMethodCodeEditor::populateFunctionPopupMenu (juce::PopupMenu &menuT
 		menuToAddTo.addItem(registerFunctionMenuId, "Register Function (" + symbol + ")");
 		menuToAddTo.addItem(goToDefinitionMenuId, "Go to Definition (" + symbol + ")");
 	}
-	if (document.getNumCharacters() > 0) // or always: menu.addItem (1003, "luaTidy");
+	if (document.getNumCharacters() > 0) 
 	{
 		menuToAddTo.addSeparator();
 		menuToAddTo.addItem(luaTidyMenuId, "Beautify Code (Lua Tidy)");
@@ -1866,19 +1866,25 @@ bool CtrlrLuaMethodCodeEditor::handleFunctionPopupMenuAction (int menuItemID)
 						   "Could not locate definition for \"" + symbol + "\" in any Lua method.");
 		return true;
 	}
-	case luaTidyMenuId: {
-		const juce::String originalText = document.getAllContent();
-		const juce::String formattedText = luatidy::beautifyLuaSource(originalText, "\t");
+case luaTidyMenuId: {
+    const juce::String originalText = document.getAllContent();
+    juce::String formattedText, error;
 
-		if (formattedText != originalText)
-		{
-			document.newTransaction();
-			document.deleteSection (0, document.getNumCharacters());
-			document.insertText (0, formattedText);
-		}
+    if (! luatidy::tryBeautifyLuaSource (originalText, "\t", formattedText, error))
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                "Lua Tidy", error);
+        return true;
+    }
 
-		return true;
-	}
+    if (formattedText != originalText)
+    {
+        document.newTransaction();
+        document.deleteSection (0, document.getNumCharacters());
+        document.insertText (0, formattedText);
+    }
+    return true;
+}
 	default:
 		return false;
 	}

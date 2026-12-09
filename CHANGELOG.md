@@ -1,5 +1,21 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.95 12/09/2026
+
+- *FIX*:  Close the Lua editor tab and refresh the method tree on every method delete
+
+    Deleting a method from the property editor left its tab open in the Lua
+    editor and the method tree stale. The tab held code for a method whose
+    tree node, CtrlrLuaMethod object and external .lua file were already
+    gone, so it could not be saved safely and risked a dangling pointer.
+
+- *FIX*:     - CtrlrLuaMethodManager::removeMethod() now resets every LuaMethod-typed
+      property that held the method's name to COMBO_NONE_ITEM, before the node
+      is removed. 
+
+- *FIX*: Replaced custom LuaTidy CPP implementation with [LuaMinify](https://github.com/stravant/LuaMinify)
+
+
 ### CtrlrX v8.0.94 12/08/2026
 
 - *ADDON*: When a function is registered with right click over definition, we can "Go to Definition" at the call site.
