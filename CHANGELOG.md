@@ -1,5 +1,9 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+
+### CtrlrX v8.0.95.1 12/09/2026
+- *FIX*:  Change LuaMinify to preserve comments
+
 ### CtrlrX v8.0.95 12/09/2026
 
 - *FIX*:  Close the Lua editor tab and refresh the method tree on every method delete
