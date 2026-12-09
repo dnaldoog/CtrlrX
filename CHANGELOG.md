@@ -14,7 +14,9 @@
       is removed. 
 
 - *FIX*: Replaced custom LuaTidy CPP implementation with [LuaMinify](https://github.com/stravant/LuaMinify)
-
+- https://github.com/dnaldoog/CtrlrX/commit/97ade8b752ceb2e71726a362fb908bda28fc7f0a
+- https://github.com/dnaldoog/CtrlrX/commit/3ad11f70410febbc607b9b5a8dc579a4f0c777ac
+- https://github.com/dnaldoog/CtrlrX/commit/086d13371837adc50f5e6d58f02bad62a9b962bb
 
 ### CtrlrX v8.0.94 12/08/2026
 
