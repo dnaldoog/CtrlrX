@@ -744,6 +744,12 @@ void CtrlrLuaMethodEditor::closeTab(const int tabIndex, std::function<void(bool 
 	doClose();
 }
 
+void CtrlrLuaMethodEditor::closeTabForMethod(const ValueTree &item) {
+	if (methodEditArea != nullptr) {
+		methodEditArea->closeTabWithMethod(item);
+	}
+}
+
 void CtrlrLuaMethodEditor::canCloseWindow(std::function<void(bool canClose)> callback) {
 	bool hasUnsavedChanges = false;
 	CtrlrLuaMethodEditorTabs *tabs = methodEditArea->getTabs();

@@ -93,7 +93,8 @@ class CtrlrLuaMethodEditor  : public CtrlrChildWindowContent,
         void paint (Graphics& g);
         void resized();
         bool keyPressed (const KeyPress& key, Component* originatingComponent);
-        void closeCurrentTab();
+		void closeTabForMethod(const ValueTree &item);
+		void closeCurrentTab();
         void closeAllTabs();
 		void closeTab(const int tabIndex, std::function<void(bool closed)> callback);
 		void canCloseWindow(std::function<void(bool canClose)> callback);

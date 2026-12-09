@@ -52,7 +52,6 @@ class CtrlrLuaMethodManager : public ValueTree::Listener
 
 		String getUniqueMethodName(const String &baseName) const;
 		String getMethodLocationByName(const String &name) const;
-		void deleteMethod(const Uuid &methodUuid);
 		void setEditedMethod(const Uuid &methodUid);
 		void setEditedMethod(const String &methodName);
 		void setMethodEditor(CtrlrLuaMethodEditor *_currentMethodEditor);

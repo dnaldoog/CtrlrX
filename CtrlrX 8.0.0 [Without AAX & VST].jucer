@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="hrcYoO" name="CtrlrX" reportAppUsage="1" projectType="audioplug"
-              version="8.0.94" bundleIdentifier="com.CtrlrX.CtrlrX" includeBinaryInAppConfig="1"
+              version="8.0.95" bundleIdentifier="com.CtrlrX.CtrlrX" includeBinaryInAppConfig="1"
               buildVST="0" buildVST3="1" buildAU="1" buildAUv3="0" buildRTAS="0"
               buildAAX="0" buildStandalone="1" enableIAA="0" pluginName="CtrlrX                          "
               pluginManufacturer="CtrlrX Project                  " pluginManufacturerCode="cTrX"
@@ -779,6 +779,8 @@
             <FILE id="hwsNhq" name="json.lua" compile="0" resource="1" file="Source/Resources/Lua/json4lua/json.lua"/>
             <FILE id="uaDRzI" name="LICENCE.txt" compile="0" resource="1" file="Source/Resources/Lua/json4lua/LICENCE.txt"/>
           </GROUP>
+          <FILE id="S5ud4x" name="FormatBeautiful.lua" compile="0" resource="1"
+                file="Source/Resources/Lua/FormatBeautiful.lua"/>
           <FILE id="lASUHz" name="gen_LLookAndFeel.cpp.sh" compile="0" resource="1"
                 file="Source/Resources/Lua/gen_LLookAndFeel.cpp.sh"/>
           <FILE id="pI8XZP" name="gen_LLookAndFeel.h.sh" compile="0" resource="1"
@@ -796,8 +798,13 @@
           <FILE id="iKhwpY" name="inspect.lua" compile="0" resource="1" file="Source/Resources/Lua/inspect.lua"/>
           <FILE id="i2hRhv" name="lf.template" compile="0" resource="1" file="Source/Resources/Lua/lf.template"/>
           <FILE id="jRELa8" name="LookAndFeel.lua" compile="0" resource="1" file="Source/Resources/Lua/LookAndFeel.lua"/>
+          <FILE id="RDFJ4o" name="luatidy_glue.lua" compile="0" resource="1"
+                file="Source/Resources/Lua/luatidy_glue.lua"/>
           <FILE id="vJ7cwL" name="paramWrapper.template" compile="0" resource="1"
                 file="Source/Resources/Lua/paramWrapper.template"/>
+          <FILE id="UWrn4W" name="ParseLua.lua" compile="0" resource="1" file="Source/Resources/Lua/ParseLua.lua"/>
+          <FILE id="JhQpxW" name="Scope.lua" compile="0" resource="1" file="Source/Resources/Lua/Scope.lua"/>
+          <FILE id="VwRBFW" name="Util.lua" compile="0" resource="1" file="Source/Resources/Lua/Util.lua"/>
         </GROUP>
         <GROUP id="{C9EBC520-E80A-64E9-8626-57C0CE87188F}" name="Misc">
           <FILE id="NdGwMn" name="RSRC.zip" compile="0" resource="1" file="Source/Resources/Misc/RSRC.zip"/>
