@@ -1,5 +1,31 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+
+### CtrlrX v8.0.95.1 12/09/2026
+- *FIX*:  Change LuaMinify to preserve comments
+- *FIX*: Fixed: Dragging methods between groups in the Lua editor now works
+reliably wherever the insertion marker is shown, and methods can be
+reordered within a group.
+- https://github.com/dnaldoog/CtrlrX/commit/56661d7d8e320c82aeb7e7f1f42b8cadad5a503d
+
+### CtrlrX v8.0.95 12/09/2026
+
+- *FIX*:  Close the Lua editor tab and refresh the method tree on every method delete
+
+    Deleting a method from the property editor left its tab open in the Lua
+    editor and the method tree stale. The tab held code for a method whose
+    tree node, CtrlrLuaMethod object and external .lua file were already
+    gone, so it could not be saved safely and risked a dangling pointer.
+
+- *FIX*:     - CtrlrLuaMethodManager::removeMethod() now resets every LuaMethod-typed
+      property that held the method's name to COMBO_NONE_ITEM, before the node
+      is removed. 
+
+- *FIX*: Replaced custom LuaTidy CPP implementation with [LuaMinify](https://github.com/stravant/LuaMinify)
+- https://github.com/dnaldoog/CtrlrX/commit/97ade8b752ceb2e71726a362fb908bda28fc7f0a
+- https://github.com/dnaldoog/CtrlrX/commit/3ad11f70410febbc607b9b5a8dc579a4f0c777ac
+- https://github.com/dnaldoog/CtrlrX/commit/086d13371837adc50f5e6d58f02bad62a9b962bb
+
 ### CtrlrX v8.0.94 12/08/2026
 
 - *ADDON*: When a function is registered with right click over definition, we can "Go to Definition" at the call site.

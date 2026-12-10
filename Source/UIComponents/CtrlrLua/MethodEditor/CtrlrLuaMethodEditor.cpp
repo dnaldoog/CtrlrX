@@ -42,6 +42,7 @@ CtrlrLuaMethodEditor::CtrlrLuaMethodEditor(CtrlrPanel &_owner)
 	methodTree->setRootItem(
 		new CtrlrValueTreeEditorItem(*this, getMethodManager().getManagerTree(), Ids::luaMethodName));
 	methodTree->setMultiSelectEnabled(true);
+	methodTree->TreeView::setColour(TreeView::dragAndDropIndicatorColourId, Colours::lime);
 
 	getMethodManager().setMethodEditor(this);
 
@@ -744,6 +745,12 @@ void CtrlrLuaMethodEditor::closeTab(const int tabIndex, std::function<void(bool 
 	doClose();
 }
 
+void CtrlrLuaMethodEditor::closeTabForMethod(const ValueTree &item) {
+	if (methodEditArea != nullptr) {
+		methodEditArea->closeTabWithMethod(item);
+	}
+}
+
 void CtrlrLuaMethodEditor::canCloseWindow(std::function<void(bool canClose)> callback) {
 	bool hasUnsavedChanges = false;
 	CtrlrLuaMethodEditorTabs *tabs = methodEditArea->getTabs();
@@ -1215,23 +1222,76 @@ var CtrlrLuaMethodEditor::getDragSourceDescription(Array<ValueTree> &selectedTre
 
 void CtrlrLuaMethodEditor::itemDropped(ValueTree &targetItem, const DragAndDropTarget::SourceDetails &dragSourceDetails,
 									   int insertIndex) {
-	if ((targetItem.hasType(Ids::luaMethodGroup) || targetItem.hasType(Ids::luaManagerMethods)) && insertIndex == 0) {
-		StringArray ar;
-		ar.addTokens(dragSourceDetails.description.toString(), ";", "\"'");
+	//DBG("drop target=" + targetItem.getType().toString() + " idx=" + String(insertIndex));
 
-		for (int i = 0; i < ar.size(); i++) {
-			CtrlrValueTreeEditorItem *sourceItem =
-				dynamic_cast<CtrlrValueTreeEditorItem *>(methodTree->findItemFromIdentifierString(ar[i]));
-			if (sourceItem != nullptr) {
-				ValueTree child = sourceItem->getTree();
-				ValueTree parent = child.getParent();
-				parent.removeChild(child, nullptr);
-				targetItem.addChild(child, -1, nullptr);
-			}
+	if (!(targetItem.hasType(Ids::luaMethodGroup) || targetItem.hasType(Ids::luaManagerMethods))) {
+		return;
+	}
+
+	StringArray ar;
+	ar.addTokens(dragSourceDetails.description.toString(), ";", "\"'");
+	ar.removeEmptyStrings();
+
+	// 1. Resolve everything first, before the tree is modified
+	Array<ValueTree> itemsToMove;
+
+	for (const auto &id : ar) {
+		auto *sourceItem = dynamic_cast<CtrlrValueTreeEditorItem *>(methodTree->findItemFromIdentifierString(id));
+
+		if (sourceItem == nullptr) {
+		//	DBG("itemDropped: no item for id '" + id + "'");
+			continue;
 		}
 
-		triggerAsyncUpdate();
+		ValueTree child = sourceItem->getTree();
+
+		// Never drop a group onto itself or into one of its own descendants
+		if (child == targetItem || targetItem.isAChildOf(child)) {
+			continue;
+		}
+
+		itemsToMove.addIfNotAlreadyThere(child);
 	}
+
+	if (itemsToMove.isEmpty()) {
+		return;
+	}
+
+	// 2. Move them, honouring the drop position (negative index = append)
+	int index = insertIndex;
+
+	for (auto &child : itemsToMove) {
+		ValueTree parent = child.getParent();
+
+		if (parent == targetItem) {
+			// Reorder inside the same group
+			const int from = targetItem.indexOf(child);
+
+			if (index < 0) {
+				targetItem.moveChild(from, -1, nullptr);
+			} else {
+				const bool movesDown = from < index;
+				targetItem.moveChild(from, movesDown ? index - 1 : index, nullptr);
+
+				if (!movesDown) {
+					++index;
+				}
+			}
+		} else {
+			// Move to a different group
+			if (parent.isValid()) {
+				parent.removeChild(child, nullptr);
+			}
+
+			targetItem.addChild(child, index, nullptr);
+
+			if (index >= 0) {
+				++index;
+			}
+		}
+	}
+
+	triggerAsyncUpdate();
 }
 
 void CtrlrLuaMethodEditor::handleAsyncUpdate() {
