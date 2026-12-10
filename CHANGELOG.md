@@ -1,5 +1,11 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.95.2 12/10/2026
+
+- *FIX*:  Disabled `if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)`
+- *FIX*: Third column in Resources editor is now sortable by *Type*
+- https://github.com/dnaldoog/CtrlrX/commit/bdc3c3aedd1b757a92c80667cb00a91f783b0f2a
+
 
 ### CtrlrX v8.0.95.1 12/09/2026
 - *FIX*:  Change LuaMinify to preserve comments
