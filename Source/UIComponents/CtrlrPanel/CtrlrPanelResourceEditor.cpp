@@ -642,6 +642,11 @@ int CtrlrPanelResourceEditor::compareElements(CtrlrPanelResource *first, CtrlrPa
 		if (first->getSize() == second->getSize())
 			ret = 0;
 		break;
+	case 3:
+		ret = first->getTypeDescription().compareNatural(second->getTypeDescription());
+		if (ret == 0)
+			ret = first->getName().compareNatural(second->getName());
+		break;
 	default:
 		break;
 	}
