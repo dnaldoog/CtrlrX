@@ -121,8 +121,8 @@ void CtrlrSlider::resized() {
 
 void CtrlrSlider::sliderValueChanged(Slider *sliderThatWasMoved) {
 	if (sliderThatWasMoved == &ctrlrSlider) {
-		if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)
-			return;
+		//	if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)
+		//	return;
 
 		setComponentValue(ctrlrSlider.getValue(), true);
 	}
