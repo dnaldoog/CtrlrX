@@ -123,6 +123,7 @@ void CtrlrSlider::sliderValueChanged(Slider *sliderThatWasMoved) {
 	if (sliderThatWasMoved == &ctrlrSlider) {
 		//	if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)
 		//	return;
+		// disabled for Tonfisch Re: https://github.com/dnaldoog/CtrlrX/issues/17#issuecomment-7577961296
 
 		setComponentValue(ctrlrSlider.getValue(), true);
 	}
