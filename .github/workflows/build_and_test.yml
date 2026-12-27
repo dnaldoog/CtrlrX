@@ -164,10 +164,11 @@ jobs:
 
       - name: Unzip Boost for CtrlrX
         if: runner.os != 'Linux'
+        shell: bash
         run: |
           BOOST_ZIP=$(find . -name "boost.zip" | head -n 1)
           if [ -n "$BOOST_ZIP" ]; then
-            unzip -o "$BOOST_ZIP" -d "./Source/Misc/"
+            BOOST_ZIP=$(find . -name "boost.zip" | head -n 1) if [ -n "$BOOST_ZIP" ]; then if [ "$RUNNER_OS" = "Windows" ]; then 7z x "$BOOST_ZIP" -aoa -o"./Source/Misc/" else unzip -o "$BOOST_ZIP" -d "./Source/Misc/" fi fi
           fi
 
       - name: Cache the build
