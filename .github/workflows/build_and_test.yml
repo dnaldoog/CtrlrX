@@ -59,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-      
+
       - name: Setup MSVC (Windows)
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -162,13 +162,22 @@ jobs:
           mv libluajit.a libluajit_arm.a
           lipo -create libluajit_x86.a libluajit_arm.a -output libluajit.a
 
-      - name: Unzip Boost for CtrlrX
-        if: runner.os != 'Linux'
+      - name: Unzip Boost for CtrlrX (macOS)
+        if: runner.os == 'macOS'
         run: |
           BOOST_ZIP=$(find . -name "boost.zip" | head -n 1)
           if [ -n "$BOOST_ZIP" ]; then
             unzip -o "$BOOST_ZIP" -d "./Source/Misc/"
           fi
+
+      - name: Unzip Boost for CtrlrX (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $boostZip = Get-ChildItem -Recurse -Filter "boost.zip" | Select-Object -First 1 -ExpandProperty FullName
+          if ($boostZip) {
+            7z x "$boostZip" -aoa -o".\Source\Misc\"
+          }
 
       - name: Cache the build
         uses: mozilla-actions/sccache-action@v0.0.9
@@ -189,7 +198,7 @@ jobs:
             echo "Signing secrets missing. Forcing LuaJIT off for unsigned macOS build."
             EXTRA_MAC_FLAGS="-DCTRLRX_FORCE_JIT_OFF=ON"
           fi
-          
+
           cmake -B ${{ env.BUILD_DIR }} \
             -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
@@ -234,7 +243,7 @@ jobs:
           p12-file-base64: ${{ secrets.DEV_ID_COMBO_CERT }}
           p12-password: ${{ secrets.DEV_ID_COMBO_PASSWORD }}
           keychain-password: gha_temp_password
-          create-keychain: true 
+          create-keychain: true
           keychain: signing_temp
 
       - name: Final Keychain Configuration
@@ -389,7 +398,7 @@ jobs:
           path: build/*.tar.gz
           archive: false
 
-      - name: Upload macOS Single Package 
+      - name: Upload macOS Single Package
         if: ${{ matrix.name == 'macOS' }}
         uses: actions/upload-artifact@v4
         with:
@@ -421,7 +430,7 @@ jobs:
 
       - name: Get Artifacts
         uses: actions/download-artifact@v4
-  
+
       - name: Compose release notes
         run: |
           set +e
