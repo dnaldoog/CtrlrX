@@ -174,6 +174,8 @@ CtrlrPanelModulatorList::CtrlrPanelModulatorList(CtrlrPanel &_owner)
 	addAndMakeVisible(searchField);
 	searchField.addListener(this);
 	searchField.setTextToShowWhenEmpty("Type to search...", juce::Colours::grey);
+	searchField.setPopupMenuEnabled(false);
+	searchField.addMouseListener(this, false);
 
 	addAndMakeVisible(clearSearchButton);
 	clearSearchButton.onClick = [this]() {
@@ -219,6 +221,7 @@ CtrlrPanelModulatorList::~CtrlrPanelModulatorList() {
 	saveColumnState();
 
 	owner.removePanelListener(this);
+	searchField.removeMouseListener(this);
 
 	// Keep this! We must unregister the listener before the object dies.
 	if (modulatorList != nullptr)
@@ -265,6 +268,21 @@ void CtrlrPanelModulatorList::resetToDefaults() {
 void CtrlrPanelModulatorList::visibilityChanged() {}
 
 void CtrlrPanelModulatorList::mouseDown(const MouseEvent &e) {
+	if (e.mods.isPopupMenu()) {
+		int rowNumber = -1;
+		if (auto *label = dynamic_cast<Label *>(e.eventComponent)) {
+			rowNumber = label->getProperties().getWithDefault("rowNumber", -1);
+		} else if (e.eventComponent == &searchField) {
+			rowNumber = -1;
+		} else if (modulatorList != nullptr) {
+			const auto pos = e.getEventRelativeTo(modulatorList.get()).getPosition();
+			rowNumber = modulatorList->getRowContainingPosition(pos.x, pos.y);
+		}
+
+		showSendToLayerMenu(e, rowNumber);
+		return;
+	}
+
     if (modulatorList == nullptr)
         return;
 
@@ -283,6 +301,60 @@ void CtrlrPanelModulatorList::mouseDown(const MouseEvent &e) {
 }
 
 void CtrlrPanelModulatorList::mouseUp(const MouseEvent &e) {}
+
+void CtrlrPanelModulatorList::showSendToLayerMenu(const MouseEvent &e, int rightClickRow) {
+	if (modulatorList == nullptr)
+		return;
+
+	SparseSet<int> selected = modulatorList->getSelectedRows();
+	Array<int> targetRows;
+
+	if (rightClickRow >= 0) {
+		if (!selected.contains(rightClickRow)) {
+			selected.clear();
+			selected.addRange(Range<int>(rightClickRow, rightClickRow + 1));
+			modulatorList->setSelectedRows(selected, juce::dontSendNotification);
+		}
+	}
+
+	for (int i = 0; i < selected.size(); ++i)
+		targetRows.add(selected[i]);
+
+	if (targetRows.isEmpty())
+		return;
+
+	auto *canvas = owner.getEditor() != nullptr ? owner.getEditor()->getCanvas() : nullptr;
+	if (canvas == nullptr)
+		return;
+
+	PopupMenu menu;
+	menu.addSubMenu("Send to layer", canvas->getLayerMenu());
+	juce::Rectangle<int> clickArea(e.getScreenX(), e.getScreenY(), 1, 1);
+	juce::Component::SafePointer<CtrlrPanelModulatorList> safeThis(this);
+	juce::Component::SafePointer<CtrlrPanelCanvas> safeCanvas(canvas);
+
+	PU::showMenuAsyncAtArea(menu, clickArea, [safeThis, safeCanvas, targetRows](int ret) {
+		if (safeThis == nullptr || safeCanvas == nullptr)
+			return;
+
+		if (ret < 4096)
+			return;
+
+		CtrlrPanelCanvasLayer *layer = safeCanvas->getLayerFromArray(ret - 4096);
+		if (layer == nullptr)
+			return;
+
+		CtrlrPanelModulatorList *list = safeThis.getComponent();
+		for (const int row : targetRows) {
+			if (!juce::isPositiveAndBelow(row, list->copyOfModulatorList.size()))
+				continue;
+
+			CtrlrModulator *modulator = list->copyOfModulatorList[row];
+			if (modulator != nullptr && modulator->getComponent() != nullptr)
+				safeCanvas->assignToLayer(modulator->getComponent(), layer);
+		}
+	});
+}
 
 void CtrlrPanelModulatorList::copyModulatorList() {
 	masterModulatorList.clear();

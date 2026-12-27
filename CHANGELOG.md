@@ -1,6 +1,6 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
-### CtrlrX v8.0.95.2 12/10/2026
+### CtrlrX v8.0.9 12/27/2026
 
 - *FIX*:  Disabled `if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)`
 - *FIX*: Third column in Resources editor is now sortable by *Type*
