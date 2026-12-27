@@ -1,6 +1,11 @@
 ![alt text](/Source/Resources/Icons/CtrlrX-README-250x315.png?raw=true "CtrlrX")
 
+## Windows Installation
 
+1. Run "CtrlrX-8.0.96-Windows.exe" (administrator rights are needed;
+   Windows asks for them).
+2. The installer is not code-signed. If Windows shows "Windows protected your
+   PC" (SmartScreen), click "More info", then "Run anyway".
 
 ## Table of Contents
 * [About CtrlrX](#about-ctrlrx)
