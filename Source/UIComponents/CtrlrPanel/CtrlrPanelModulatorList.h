@@ -100,6 +100,7 @@ class CtrlrPanelModulatorList : public CtrlrChildWindowContent, // Component bas
 		void visibilityChanged();
 		void mouseDown(const MouseEvent &e);
 		void mouseUp(const MouseEvent &e);
+		void showSendToLayerMenu(const MouseEvent &e, int rightClickRow);
 		void switchView();
 		void resetToDefaults();
 		StringArray getMenuBarNames();
