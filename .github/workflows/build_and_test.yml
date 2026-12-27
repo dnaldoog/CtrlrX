@@ -162,14 +162,22 @@ jobs:
           mv libluajit.a libluajit_arm.a
           lipo -create libluajit_x86.a libluajit_arm.a -output libluajit.a
 
-      - name: Unzip Boost for CtrlrX
-        if: runner.os != 'Linux'
-        shell: bash
+      - name: Unzip Boost for CtrlrX (macOS)
+        if: runner.os == 'macOS'
         run: |
           BOOST_ZIP=$(find . -name "boost.zip" | head -n 1)
           if [ -n "$BOOST_ZIP" ]; then
-            BOOST_ZIP=$(find . -name "boost.zip" | head -n 1) if [ -n "$BOOST_ZIP" ]; then if [ "$RUNNER_OS" = "Windows" ]; then 7z x "$BOOST_ZIP" -aoa -o"./Source/Misc/" else unzip -o "$BOOST_ZIP" -d "./Source/Misc/" fi fi
+            unzip -o "$BOOST_ZIP" -d "./Source/Misc/"
           fi
+
+S      - name: Unzip Boost for CtrlrX (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $boostZip = Get-ChildItem -Recurse -Filter "boost.zip" | Select-Object -First 1 -ExpandProperty FullName
+          if ($boostZip) {
+            7z x "$boostZip" -aoa -o".\Source\Misc\"
+          }
 
       - name: Cache the build
         uses: mozilla-actions/sccache-action@v0.0.9
