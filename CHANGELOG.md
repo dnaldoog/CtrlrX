@@ -5,6 +5,11 @@
 - *ADDON*: Adds right click "Send to layer" in Modulator List
 - https://github.com/dnaldoog/CtrlrX/commit/b67498deba781a764ea9d7d0eb98f19d0ee071f8
 
+### CtrlrX v8.0.95.2 12/10/2026
+
+- *FIX*:  Disabled `if ((bool)owner.getOwnerPanel().getEditor()->getProperty(Ids::uiPanelEditMode) == true)`
+- *FIX*: Third column in Resources editor is now sortable by *Type*
+- https://github.com/dnaldoog/CtrlrX/commit/bdc3c3aedd1b757a92c80667cb00a91f783b0f2a
 
 ### CtrlrX v8.0.95.1 12/09/2026
 - *FIX*:  Change LuaMinify to preserve comments
