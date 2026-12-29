@@ -366,7 +366,6 @@ void CtrlrFixedSlider::updateComponentColors() {
 		return;
 
 	// Use arrow syntax (->) for std::unique_ptr
-	auto &lf = ctrlrSlider->getLookAndFeel();
 	const bool isCustom = (bool)getProperty(Ids::uiSliderLookAndFeelIsCustom);
 
 	// Dereference with * for reference parameters
@@ -385,10 +384,10 @@ void CtrlrFixedSlider::updateComponentColors() {
 		const Colour btnBg = VAR2COLOUR(getProperty(Ids::uiSliderIncDecButtonColour));
 		const Colour btnText = VAR2COLOUR(getProperty(Ids::uiSliderIncDecTextColour));
 
-		lf.setColour(juce::TextButton::buttonColourId, btnBg);
-		lf.setColour(juce::TextButton::buttonOnColourId, btnBg);
-		lf.setColour(juce::TextButton::textColourOffId, btnText);
-		lf.setColour(juce::TextButton::textColourOnId, btnText);
+		ctrlrSlider->setColour(juce::TextButton::buttonColourId, btnBg);
+		ctrlrSlider->setColour(juce::TextButton::buttonOnColourId, btnBg);
+		ctrlrSlider->setColour(juce::TextButton::textColourOffId, btnText);
+		ctrlrSlider->setColour(juce::TextButton::textColourOnId, btnText);
 	} else {
 		// LNF MODE: Fetch panel theme colors to restore theme defaults
 		String panelLnF = "V3";
@@ -400,10 +399,10 @@ void CtrlrFixedSlider::updateComponentColors() {
 		const Colour defaultBg = findColour(Slider::backgroundColourId);
 		const Colour defaultText = findColour(Label::textColourId);
 
-		lf.setColour(juce::TextButton::buttonColourId, defaultBg);
-		lf.setColour(juce::TextButton::buttonOnColourId, defaultBg);
-		lf.setColour(juce::TextButton::textColourOffId, defaultText);
-		lf.setColour(juce::TextButton::textColourOnId, defaultText);
+		ctrlrSlider->setColour(juce::TextButton::buttonColourId, defaultBg);
+		ctrlrSlider->setColour(juce::TextButton::buttonOnColourId, defaultBg);
+		ctrlrSlider->setColour(juce::TextButton::textColourOffId, defaultText);
+		ctrlrSlider->setColour(juce::TextButton::textColourOnId, defaultText);
 	}
 
 	ctrlrSlider->lookAndFeelChanged();

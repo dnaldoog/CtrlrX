@@ -357,7 +357,9 @@ void CtrlrValueMap::fillCombo (ComboBox &comboToFill, const bool clearBeforeFill
 		{
 			_WRN("CtrlrValueMap::fillCombo trying to insert an item with newItemId="+String(i+1));
 		}
-		comboToFill.addItem (values[i].textRepresentation, i+1);
+		// JUCE ignores blank items anyway, so skip them without asserting
+		if (values[i].textRepresentation.isNotEmpty())
+			comboToFill.addItem(values[i].textRepresentation, i + 1);
 	}
 }
 

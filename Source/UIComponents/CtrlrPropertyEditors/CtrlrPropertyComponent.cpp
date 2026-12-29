@@ -2392,7 +2392,7 @@ class CtrlrTextPropLabel : public Label // Text Box for Type In Properties such 
 
 			setColour(Label::outlineColourId, findColour(Slider::textBoxOutlineColourId));
 			setColour(Label::backgroundWhenEditingColourId, findColour(Slider::backgroundColourId).withAlpha(0.7f));
-			setColour(Label::textWhenEditingColourId, findColour(Label::textWhenEditingColourId).withAlpha(0.7f));
+			setColour(Label::textWhenEditingColourId, findColour(Label::textColourId).withAlpha(0.7f));
 			setColour(Label::outlineWhenEditingColourId, findColour(Slider::textBoxOutlineColourId));
 		}
 

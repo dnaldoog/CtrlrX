@@ -1,5 +1,30 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.97 12/29/2026
+- Reverted to C++17 to match upstream
+- *FIX*: Deleting a slider overwrote TextButton colours in the shared LookAndFeel.
+setLookAndFeel(nullptr) in ~CtrlrModulator triggered lookAndFeelChanged(),
+which wrote through getLookAndFeel(). In the affected panel
+buttonOnColourId became transparent, hiding the Modulator List selection
+until Ctrlr was restarted.
+
+#### Sliders (CtrlrSlider, CtrlrFixedSlider, CtrlrSliderInternal)
+- Set button colours on the slider itself, not on the LookAndFeel
+- Copy those colours to the inc/dec buttons when they are recreated
+
+#### Modulator List (CtrlrPanelModulatorList)
+- Defer refresh in modulatorRemoved(), which runs before the delete
+- Don't call refresh() from refreshComponentForCell()
+- Remove the setModel(nullptr) workaround in refresh()
+- Snapshot the selected modulators before deleting them
+- Guard against null modulators and components on selection
+
+#### Debug asserts
+- CtrlrPropertyComponent: don't look up textWhenEditingColourId, which
+  is not registered by every LookAndFeel
+- CtrlrValueMap::fillCombo: skip items with empty names
+- https://github.com/dnaldoog/CtrlrX/commit/5b56649dff239d3de75240717d73d99bbf590dbb
+
 ### CtrlrX v8.0.96 12/27/2026
 
 - *ADDON*: Adds right click "Send to layer" in Modulator List
