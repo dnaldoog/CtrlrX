@@ -400,7 +400,12 @@ void CtrlrPanelModulatorList::modulatorAdded(CtrlrModulator *modulatorThatWasAdd
 }
 
 void CtrlrPanelModulatorList::modulatorRemoved(CtrlrModulator *modulatorRemoved) {
-	refresh();
+	// The panel calls this BEFORE it deletes the modulator, so rebuild on the next message loop turn
+	juce::Component::SafePointer<CtrlrPanelModulatorList> safeThis(this);
+	juce::MessageManager::callAsync([safeThis] {
+		if (safeThis != nullptr)
+			safeThis->refresh();
+	});
 }
 
 File CtrlrPanelModulatorList::getModListFile(const String &suffix) {
@@ -425,11 +430,6 @@ const bool CtrlrPanelModulatorList::isComponentOffPanel(const int indexInModulat
 
 void CtrlrPanelModulatorList::refresh() {
 	copyModulatorList();
-	modulatorList->updateContent();
-
-	// Force the internal ListBox to fully recalculate its layout
-	modulatorList->setModel(nullptr);
-	modulatorList->setModel(this);
 	modulatorList->updateContent();
 
 	modulatorList->repaint();
@@ -505,8 +505,9 @@ juce::Component *CtrlrPanelModulatorList::refreshComponentForCell(int rowNumber,
 																  juce::Component *existingComponentToUpdate) {
 	WeakReference<CtrlrModulator> m = copyOfModulatorList[rowNumber];
 
-	if (m.wasObjectDeleted() || m == nullptr) {
-		refresh();
+	if (m == nullptr) {
+		// Never rebuild the table from inside its own update; just drop the cell
+		delete existingComponentToUpdate;
 		return nullptr;
 	}
 
@@ -532,7 +533,10 @@ juce::Component *CtrlrPanelModulatorList::refreshComponentForCell(int rowNumber,
 						 findColour(juce::TextEditor::focusedOutlineColourId));
 		label->setColour(juce::TextEditor::shadowColourId, findColour(juce::TextEditor::shadowColourId));
 	}
-
+	if (isRowSelected)
+		DBG("row " + String(rowNumber) +
+			" selected, highlight=" + findColour(juce::TextButton::buttonOnColourId).toString() +
+			" normal=" + findColour(juce::Label::backgroundColourId).toString());
 	// Row selection highlights
 	label->setColour(juce::Label::textColourId, isRowSelected ? findColour(juce::TextButton::textColourOnId)
 															  : findColour(juce::Label::textColourId));
@@ -567,11 +571,9 @@ void CtrlrPanelModulatorList::selectedRowsChanged(int lastRowSelected) {
 	owner.getEditor()->getCanvas()->getSelection().deselectAll();
 
 	for (int i = 0; i < selected.size(); i++) {
-		if (copyOfModulatorList[selected[i]].wasObjectDeleted()) {
-			continue;
-		} else {
-			CtrlrComponent *c = copyOfModulatorList[selected[i]]->getComponent();
-			owner.getEditor()->getCanvas()->getSelection().addToSelection(c);
+		if (CtrlrModulator *m = copyOfModulatorList[selected[i]].get()) {
+			if (CtrlrComponent *c = m->getComponent())
+				owner.getEditor()->getCanvas()->getSelection().addToSelection(c);
 		}
 	}
 }
@@ -733,16 +735,20 @@ void CtrlrPanelModulatorList::deleteSelected() {
 
 	owner.getEditor()->getSelection()->deselectAll();
 
-	for (int range = selected.getNumRanges() - 1; range >= 0; --range) {
-		for (int modulator = selected.getRange(range).getEnd() - 1; modulator >= selected.getRange(range).getStart();
-			 --modulator) {
-			if (!copyOfModulatorList[modulator].wasObjectDeleted() && copyOfModulatorList[modulator]->getComponent()) {
-				owner.getEditor()->getCanvas()->removeComponent(copyOfModulatorList[modulator]->getComponent(), false);
-			}
+	// Take a snapshot first: removing a modulator can change the list and its row numbers
+	Array<WeakReference<CtrlrModulator>> targets;
+	for (int i = 0; i < selected.size(); ++i)
+		targets.add(copyOfModulatorList[selected[i]]);
+
+	modulatorList->deselectAllRows();
+
+	for (auto &target : targets) {
+		if (CtrlrModulator *m = target.get()) {
+			if (m->getComponent())
+				owner.getEditor()->getCanvas()->removeComponent(m->getComponent(), false);
 		}
 	}
 
-	modulatorList->deselectAllRows();
 	refresh(); // copyModulatorList + updateContent + repaint
 
 	// Restart the timer after everything has settled

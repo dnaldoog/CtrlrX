@@ -1,5 +1,10 @@
 [&lArr; back to release page](https://github.com/dnaldoog/CtrlrX/releases)
 
+### CtrlrX v8.0.97 12/29/2026
+- Reverted to CPP17 to match upstream
+- *FIX*: Fixed ModulatorList - deletion of slider sets selection colour row to transparent
+- https://github.com/dnaldoog/CtrlrX/commit/
+
 ### CtrlrX v8.0.96 12/27/2026
 
 - *ADDON*: Adds right click "Send to layer" in Modulator List

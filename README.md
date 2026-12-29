@@ -2,7 +2,7 @@
 
 ## Windows Installation
 
-1. Run "CtrlrX-8.0.96-Windows.exe" (administrator rights are needed;
+1. Run "CtrlrX-8.0.97-Windows.exe" (administrator rights are needed;
    Windows asks for them).
 2. The installer is not code-signed. If Windows shows "Windows protected your
    PC" (SmartScreen), click "More info", then "Run anyway".

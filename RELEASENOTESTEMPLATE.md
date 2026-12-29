@@ -8,16 +8,16 @@ If you would like to help debugging this problem or can confirm either way that 
 -->
 #### Windows Installation Instructions:
 
-1. Run "CtrlrX-8.0.96-Windows.exe" (administrator rights are needed;
+1. Run "CtrlrX-8.0.97-Windows.exe" (administrator rights are needed;
    Windows asks for them).
 2. The installer is not code-signed. If Windows shows "Windows protected your
    PC" (SmartScreen), click "More info", then "Run anyway".
 
 #### Linux Installation instructions:
 
-- **Debian/Ubuntu**: `sudo apt install ./ctrlrx-8.0.96-Linux.deb`
+- **Debian/Ubuntu**: `sudo apt install ./ctrlrx-8.0.97-Linux.deb`
 - - **Debian/Ubuntu**: `sudo apt remove ctrlrx`
-- **Fedora**: `sudo dnf install ctrlrx-8.0.96-Linux.rpm`
+- **Fedora**: `sudo dnf install ctrlrx-8.0.97-Linux.rpm`
 - - **Fedora**: `sudo dnf remove ctrlrx`
 ----
 

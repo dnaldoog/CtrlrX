@@ -67,6 +67,22 @@ protected:
 #endif // __CTRLR_SLIDER_INTERNAL__
 class CtrlrSliderInternal : public Slider {
 	public:
+		// The inc/dec buttons are children that JUCE recreates on every LookAndFeel or colour change,
+		// so copy this slider's button colours onto them here. Never write to the shared LookAndFeel.
+		void lookAndFeelChanged() override {
+			juce::Slider::lookAndFeelChanged();
+
+			for (auto *child : getChildren()) {
+				if (auto *button = dynamic_cast<juce::TextButton *>(child)) {
+					for (const int id : {(int)juce::TextButton::buttonColourId, (int)juce::TextButton::buttonOnColourId,
+										 (int)juce::TextButton::textColourOffId, (int)juce::TextButton::textColourOnId}) {
+						if (isColourSpecified(id))
+							button->setColour(id, findColour(id));
+					}
+				}
+			}
+		}
+
 		CtrlrSliderInternal(CtrlrComponent &_owner);
 		~CtrlrSliderInternal();
 		String getTextFromValue(double value);		 // Updated v5.6.32
